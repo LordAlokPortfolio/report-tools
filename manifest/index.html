@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Manifest</title>
+<html lang="en"><head><meta charset="utf-8"><title>Digital Library</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Manifest">
+<meta name="apple-mobile-web-app-title" content="Digital Library">
 <meta name="theme-color" content="#1d2733">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -49,6 +49,9 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .entryRow .meta{font-size:11px;color:#5b6b7c;margin-top:2px}
 .deleteEntryBtn{font-size:12px;font-weight:700;padding:7px 12px;min-height:32px;border:1px solid #c0392b;background:#fff;color:#c0392b;border-radius:6px;flex:none}
 .deleteEntryBtn:disabled{opacity:.6}
+.zoneChips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.zoneChip{font-size:13px;font-weight:700;padding:7px 14px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:16px}
+.zoneChip.sel{background:#1e5a96;border-color:#1e5a96;color:#fff}
 #refreshListBtn{font-size:13px;padding:6px 12px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:14px}
 #buildInfo{padding:5px 16px;font-size:11px;color:#8a97a3;background:#fff;border-bottom:1px solid #eef2f6}
 .viewer{position:fixed;inset:0;background:rgba(0,0,0,.92);display:flex;flex-direction:column;z-index:50}
@@ -59,11 +62,11 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .viewer .viewerInfo .meta{font-size:12px;color:#5b6b7c;margin-top:4px}
 #closeViewerBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:14px;font-size:20px;font-weight:700;background:rgba(255,255,255,.15);color:#fff;border:none;border-radius:50%;width:36px;height:36px}
 </style></head><body>
-<header><span>Manifest</span><span id="src" class="badge off">NOT CONNECTED</span></header>
+<header><span>Digital Library</span><span id="src" class="badge off">NOT CONNECTED</span></header>
 <!-- Update this line's text with every push, so a glance at the live page
      tells you (and whoever's testing on their phone) whether it's actually
      running the latest version or a stale cached copy. -->
-<div id="buildInfo">Build: 2026-11-27 — delete button added to List</div>
+<div id="buildInfo">Build: v5</div>
 <div id="toast"></div>
 <div id="auth">
   <div id="status">Loading...</div>
@@ -287,8 +290,11 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     const jpgs = items.filter(i => i.file && /\.jpe?g$/i.test(i.name));
     const texts = {};
     items.filter(i => i.file && /\.txt$/i.test(i.name)).forEach(i => { texts[i.name.replace(/\.txt$/i, "")] = i; });
-    const entries = [];
-    for (const j of jpgs) {
+    // All sidecar reads fire at once instead of one-at-a-time - with dozens
+    // of entries, waiting for each network round trip before starting the
+    // next one is what was actually making the list slow (not the photos,
+    // which only load on demand when a photo is opened).
+    const entries = await Promise.all(jpgs.map(async j => {
       const base = j.name.replace(/\.jpe?g$/i, "");
       let meta = { location: "", product: "", supplier: "" };
       if (texts[base]) {
@@ -297,8 +303,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
           meta = parseEntryText(await blob.text());
         } catch (e) { /* missing/unreadable sidecar - show the photo with blank fields rather than skip it */ }
       }
-      entries.push({ filename: j.name, timestamp: new Date(j.lastModifiedDateTime).getTime(), location: meta.location, product: meta.product, supplier: meta.supplier });
-    }
+      return { filename: j.name, timestamp: new Date(j.lastModifiedDateTime).getTime(), location: meta.location, product: meta.product, supplier: meta.supplier };
+    }));
     entries.sort((a, b) => b.timestamp - a.timestamp);
     return entries;
   }
@@ -372,6 +378,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   // STATE
   // =====================================================================
   let entries = [];
+  let listZoneFilter = null; // null = show all zones
   let capturedBlob = null;
   let selectedSupplier = null;
   let activeTab = "capture";
@@ -551,6 +558,13 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     const d = new Date(ts);
     return d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
+  // Pulls "Z1" out of "Z1A", "Z1C3", etc. - whatever the leading zone number
+  // is, regardless of what comes after it. Locations that don't start with
+  // "Z<number>" just don't get a zone chip (still visible under "All").
+  function zoneOf(location) {
+    const m = /^Z(\d+)/i.exec(String(location || "").trim());
+    return m ? "Z" + m[1] : null;
+  }
   function renderList() {
     const el = $("list");
     if (!entries.length) {
@@ -558,15 +572,30 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       $("refreshListBtn").onclick = refreshList;
       return;
     }
-    el.innerHTML = '<div style="display:flex;justify-content:flex-end;margin-bottom:6px"><button type="button" id="refreshListBtn">Refresh</button></div>' +
-      entries.map((e, i) =>
-        '<div class="entryRow" data-i="' + i + '"><div class="main">' +
-        '<div class="loc">' + esc(e.location || "(no location)") + "</div>" +
-        '<div class="prod">' + esc(e.product || "(no product name)") + "</div>" +
-        '<div class="meta">' + (e.supplier ? esc(e.supplier) + " &middot; " : "") + fmtWhen(e.timestamp) + "</div>" +
-        '</div><button type="button" class="deleteEntryBtn" data-i="' + i + '">Delete</button></div>'
-      ).join("");
+    const zones = Array.from(new Set(entries.map(e => zoneOf(e.location)).filter(Boolean)))
+      .sort((a, b) => parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10));
+    const visible = entries.map((e, i) => i).filter(i => !listZoneFilter || zoneOf(entries[i].location) === listZoneFilter);
+    const zoneChips = !zones.length ? "" : '<div class="zoneChips">' +
+      '<button type="button" class="zoneChip' + (!listZoneFilter ? " sel" : "") + '" data-zone="">All</button>' +
+      zones.map(z => '<button type="button" class="zoneChip' + (listZoneFilter === z ? " sel" : "") + '" data-zone="' + z + '">' + z + "</button>").join("") +
+      "</div>";
+    el.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+      '<span style="font-size:12px;color:#5b6b7c">' + visible.length + " of " + entries.length + "</span>" +
+      '<button type="button" id="refreshListBtn">Refresh</button></div>' +
+      zoneChips +
+      (visible.length
+        ? visible.map(i => {
+          const e = entries[i];
+          return '<div class="entryRow" data-i="' + i + '"><div class="main">' +
+            '<div class="loc">' + esc(e.location || "(no location)") + "</div>" +
+            '<div class="prod">' + esc(e.product || "(no product name)") + "</div>" +
+            '<div class="meta">' + (e.supplier ? esc(e.supplier) + " &middot; " : "") + fmtWhen(e.timestamp) + "</div>" +
+            '</div><button type="button" class="deleteEntryBtn" data-i="' + i + '">Delete</button></div>';
+        }).join("")
+        : '<div class="empty">No entries in this zone.</div>');
     $("refreshListBtn").onclick = refreshList;
+    el.querySelectorAll(".zoneChip").forEach(btn => btn.onclick = () => { listZoneFilter = btn.dataset.zone || null; renderList(); });
     el.querySelectorAll(".entryRow .main").forEach(main => main.onclick = () => openViewer(+main.closest(".entryRow").dataset.i));
     el.querySelectorAll(".deleteEntryBtn").forEach(btn => btn.onclick = ev => {
       ev.stopPropagation();
@@ -634,7 +663,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   async function boot() {
     const signedIn = await trySilent();
     if (!signedIn) {
-      showSignInNeeded("Sign in with your work Microsoft account to use Manifest.");
+      showSignInNeeded("Sign in with your work Microsoft account to use Digital Library.");
       return;
     }
     $("src").textContent = "CONNECTED";
