@@ -66,7 +66,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 <!-- Update this line's text with every push, so a glance at the live page
      tells you (and whoever's testing on their phone) whether it's actually
      running the latest version or a stale cached copy. -->
-<div id="buildInfo">Build: v5</div>
+<div id="buildInfo">Build: v6</div>
 <div id="toast"></div>
 <div id="auth">
   <div id="status">Loading...</div>
@@ -278,8 +278,89 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     return out;
   }
 
+  // =====================================================================
+  // SHARED INDEX (INDEX.csv) - one small file listing every entry, updated
+  // on every save/delete. The List reads just this ONE file instead of one
+  // network request per entry's text sidecar, which is what actually kept
+  // load time growing as entries accumulated into the hundreds - reading N
+  // small files is slow at scale even fired in parallel (Graph itself
+  // throttles bursts), but reading one file stays fast no matter how large
+  // the manifest gets.
+  // =====================================================================
+  const INDEX_FILENAME = "INDEX.csv";
+  const INDEX_HEADER = "Filename,Timestamp,Location,Product,Supplier";
+  function csvField(v) {
+    v = String(v === null || v === undefined ? "" : v);
+    return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }
+  function csvRow(fields) { return fields.map(csvField).join(",") + "\r\n"; }
+  function parseCsvLine(line) {
+    const out = []; let cur = ""; let inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (inQ) {
+        if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else inQ = false; }
+        else cur += c;
+      } else if (c === '"') inQ = true;
+      else if (c === ",") { out.push(cur); cur = ""; }
+      else cur += c;
+    }
+    out.push(cur);
+    return out;
+  }
+  async function getIndexContent() {
+    await ensureTargetFolder();
+    try {
+      const blob = await graph(`/drives/${targetFolder.driveId}/items/${targetFolder.id}:/${encodeURIComponent(INDEX_FILENAME)}:/content`, "GET", null, "blob");
+      return await blob.text();
+    } catch (e) {
+      if (e.status === 404) return null;
+      throw e;
+    }
+  }
+  async function putIndexContent(text) {
+    await ensureTargetFolder();
+    await graph(`/drives/${targetFolder.driveId}/items/${targetFolder.id}:/${encodeURIComponent(INDEX_FILENAME)}:/content`, "PUT", new Blob([text], { type: "text/csv" }));
+  }
+  function indexRowsToEntries(text) {
+    const lines = String(text || "").split(/\r?\n/).filter(l => l.trim().length);
+    return lines.slice(1).map(line => {
+      const [filename, ts, location, product, supplier] = parseCsvLine(line);
+      return { filename: filename || "", timestamp: +ts || 0, location: location || "", product: product || "", supplier: supplier || "" };
+    });
+  }
+  // Re-reads right before appending, same as every other write-then-read
+  // file in this toolkit, so two near-simultaneous saves don't clobber one
+  // another's row.
+  async function appendToIndex(entry) {
+    let current = await getIndexContent();
+    if (!current || !current.trim()) current = INDEX_HEADER + "\r\n";
+    if (!current.endsWith("\n")) current += "\r\n";
+    await putIndexContent(current + csvRow([entry.filename, String(entry.timestamp), entry.location, entry.product, entry.supplier || ""]));
+  }
+  async function removeFromIndex(filename) {
+    const current = await getIndexContent();
+    if (!current) return;
+    const lines = current.split(/\r?\n/).filter(l => l.trim().length);
+    if (lines.length < 2) return;
+    const header = lines[0];
+    const dataLines = lines.slice(1).filter(l => parseCsvLine(l)[0] !== filename);
+    await putIndexContent([header, ...dataLines].join("\r\n") + "\r\n");
+  }
+
   async function listEntries() {
     await ensureTargetFolder();
+    let indexEntries = [];
+    try {
+      const text = await getIndexContent();
+      if (text) indexEntries = indexRowsToEntries(text);
+    } catch (e) { /* index missing/unreadable - the reconciliation below rebuilds it from scratch */ }
+    const indexFilenames = new Set(indexEntries.map(e => e.filename));
+
+    // A cheap, metadata-only folder listing - never fetches any file's
+    // content - used only to catch entries the index doesn't know about yet
+    // (saved before the index existed, or created outside this app) and to
+    // drop any index row whose photo is gone (deleted outside this app).
     let url = `/drives/${targetFolder.driveId}/items/${targetFolder.id}/children?$select=name,file,lastModifiedDateTime&$top=200`;
     const items = [];
     while (url) {
@@ -288,23 +369,35 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       url = data["@odata.nextLink"] ? data["@odata.nextLink"].replace("https://graph.microsoft.com/v1.0", "") : null;
     }
     const jpgs = items.filter(i => i.file && /\.jpe?g$/i.test(i.name));
-    const texts = {};
-    items.filter(i => i.file && /\.txt$/i.test(i.name)).forEach(i => { texts[i.name.replace(/\.txt$/i, "")] = i; });
-    // All sidecar reads fire at once instead of one-at-a-time - with dozens
-    // of entries, waiting for each network round trip before starting the
-    // next one is what was actually making the list slow (not the photos,
-    // which only load on demand when a photo is opened).
-    const entries = await Promise.all(jpgs.map(async j => {
-      const base = j.name.replace(/\.jpe?g$/i, "");
-      let meta = { location: "", product: "", supplier: "" };
-      if (texts[base]) {
-        try {
-          const blob = await graph(`/drives/${targetFolder.driveId}/items/${targetFolder.id}:/${encodeURIComponent(base + ".txt")}:/content`, "GET", null, "blob");
-          meta = parseEntryText(await blob.text());
-        } catch (e) { /* missing/unreadable sidecar - show the photo with blank fields rather than skip it */ }
-      }
-      return { filename: j.name, timestamp: new Date(j.lastModifiedDateTime).getTime(), location: meta.location, product: meta.product, supplier: meta.supplier };
-    }));
+    const realFilenames = new Set(jpgs.map(j => j.name));
+    const missing = jpgs.filter(j => !indexFilenames.has(j.name));
+
+    if (missing.length) {
+      const texts = {};
+      items.filter(i => i.file && /\.txt$/i.test(i.name)).forEach(i => { texts[i.name.replace(/\.txt$/i, "")] = i; });
+      const backfilled = await Promise.all(missing.map(async j => {
+        const base = j.name.replace(/\.jpe?g$/i, "");
+        let meta = { location: "", product: "", supplier: "" };
+        if (texts[base]) {
+          try {
+            const blob = await graph(`/drives/${targetFolder.driveId}/items/${targetFolder.id}:/${encodeURIComponent(base + ".txt")}:/content`, "GET", null, "blob");
+            meta = parseEntryText(await blob.text());
+          } catch (e) { /* missing/unreadable sidecar - show the photo with blank fields rather than skip it */ }
+        }
+        return { filename: j.name, timestamp: new Date(j.lastModifiedDateTime).getTime(), location: meta.location, product: meta.product, supplier: meta.supplier };
+      }));
+      indexEntries.push(...backfilled);
+      // Best-effort: persist the backfill so this slow path never has to
+      // run again for these files. Never fatal to just viewing the list.
+      try {
+        let current = await getIndexContent();
+        if (!current || !current.trim()) current = INDEX_HEADER + "\r\n";
+        if (!current.endsWith("\n")) current += "\r\n";
+        await putIndexContent(current + backfilled.map(e => csvRow([e.filename, String(e.timestamp), e.location, e.product, e.supplier])).join(""));
+      } catch (e) { /* will just retry the backfill next load */ }
+    }
+
+    const entries = indexEntries.filter(e => realFilenames.has(e.filename));
     entries.sort((a, b) => b.timestamp - a.timestamp);
     return entries;
   }
@@ -331,6 +424,10 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     await deleteFile(filename);
     const baseNoExt = filename.replace(/\.jpe?g$/i, "");
     try { await deleteFile(baseNoExt + ".txt"); } catch (e) { /* sidecar already gone - fine */ }
+    // Best-effort: even if this fails, listEntries() already filters out any
+    // index row whose photo no longer exists, so a stale row self-heals on
+    // the very next list load regardless.
+    try { await removeFromIndex(filename); } catch (e) { /* self-heals on next list load */ }
   }
 
   // =====================================================================
@@ -513,7 +610,9 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     const baseNoExt = photoName.replace(/\.jpg$/i, "");
     const text = entryTextFor(location, product, selectedSupplier);
     await uploadContent(new Blob([text], { type: "text/plain" }), baseNoExt, ".txt");
-    entries.unshift({ filename: photoName, timestamp: Date.now(), location, product, supplier: selectedSupplier || "" });
+    const newEntry = { filename: photoName, timestamp: Date.now(), location, product, supplier: selectedSupplier || "" };
+    await appendToIndex(newEntry);
+    entries.unshift(newEntry);
     capturedBlob = null;
     $("previewArea").innerHTML = "";
     $("locationInput").value = "";
