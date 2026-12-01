@@ -486,12 +486,54 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     if (p.frameSnapshot) $("detectTagBtn").onclick = detectTagFromPhoto;
   }
 
+  // Tag # is the customer ORDER number, not a per-can ID - one order can
+  // legitimately cover several different cans/colors, so a repeated Tag #
+  // alone means nothing. Only Tag # *and* the same SKU/color together are
+  // ambiguous enough to ask about (could be the same can rescanned, or two
+  // cans of that color in the same order - only a human looking at it knows).
+  async function findDuplicateTag(tagNumber, sku, color) {
+    const text = await getCsvContent();
+    if (!text) return null;
+    const lines = text.split(/\r?\n/).filter(l => l.trim().length);
+    const wantedTag = tagNumber.trim().toUpperCase();
+    const wantedSku = (sku || "").trim().toUpperCase();
+    const wantedColor = (color || "").trim().toUpperCase();
+    for (const line of lines.slice(1)) {
+      const [ts, tag, , , lineColor, lineSku, , , , , fill] = parseCsvLine(line);
+      if (!tag || tag.trim().toUpperCase() !== wantedTag) continue;
+      const sameSku = wantedSku && lineSku && lineSku.trim().toUpperCase() === wantedSku;
+      const sameColor = !wantedSku && wantedColor && lineColor && lineColor.trim().toUpperCase() === wantedColor;
+      if (sameSku || sameColor) {
+        return { timestamp: new Date(ts).getTime() || 0, color: lineColor, sku: lineSku, fill };
+      }
+    }
+    return null;
+  }
+
   async function saveScan() {
     if (!pendingScan || !selectedFill) return;
     const btn = $("saveResultBtn");
     const tagNumber = ($("tagNumberInput").value || "").trim();
-    btn.disabled = true; btn.textContent = "Saving…";
     const p = pendingScan;
+
+    if (tagNumber && (p.sku || p.color)) {
+      btn.disabled = true; btn.textContent = "Checking…";
+      try {
+        const dup = await findDuplicateTag(tagNumber, p.sku, p.color);
+        if (dup) {
+          const proceed = window.confirm(
+            "Order #" + tagNumber + " already has a logged entry for " + (dup.color || dup.sku || "this same color/SKU") +
+            " (" + dup.fill + ", " + fmtWhen(dup.timestamp) + ").\n\n" +
+            "If this is a different can from the same order, save it. If you just scanned the same can twice, cancel.\n\nSave anyway?"
+          );
+          if (!proceed) { btn.disabled = false; btn.textContent = "Save"; return; }
+        }
+      } catch (e) {
+        // Couldn't check (e.g. offline) - don't block saving over it.
+      }
+    }
+
+    btn.disabled = true; btn.textContent = "Saving…";
     try {
       const row = csvRow([new Date().toISOString(), tagNumber, p.type, p.vendor, p.color, p.sku, p.cust_sku, p.bm_sku, p.qty, p.unit, selectedFill, p.source]);
       await appendRow(row);
