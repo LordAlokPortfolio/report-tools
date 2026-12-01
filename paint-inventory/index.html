@@ -25,6 +25,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .scanWrap video{width:100%;height:100%;object-fit:cover;display:block}
 .scanHint{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#fff;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
 #manualBtn{width:100%;font-size:15px;font-weight:700;padding:12px;margin-top:10px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:8px}
+#detectTagBtn{padding:0 14px;font-size:14px;font-weight:700;white-space:nowrap;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:8px}
+#detectTagBtn:disabled{opacity:.6}
 .field{margin-bottom:12px}
 .field label{display:block;font-size:12px;font-weight:700;color:#5b6b7c;text-transform:uppercase;letter-spacing:.03em;margin-bottom:5px}
 .field input[type=text]{width:100%;height:46px;padding:0 12px;font-size:16px;border:1px solid #9aa7b5;border-radius:8px}
@@ -387,7 +389,6 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     scanRafId = requestAnimationFrame(tick);
   }
 
-  let scanToken = 0;
   function onQrDetected(raw) {
     if (pendingScan) return; // already showing a result - ignore re-detects until it's resolved
     let parsed;
@@ -397,37 +398,42 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       return; // not a recognizable code - keep scanning silently
     }
     pauseScanLoop();
+    // Captured synchronously, right now, so it can never be affected by the
+    // next scan's frames once the loop resumes (toDataURL is synchronous,
+    // unlike toBlob - there is no window where it could read a frame other
+    // than the one that was on screen at the moment this code was detected).
+    const frameSnapshot = scanCanvas.toDataURL("image/jpeg", 0.9);
     pendingScan = {
       type: parsed.type || "", vendor: parsed.vendor || "", color: parsed.color || "",
       sku: parsed.sku || "", cust_sku: parsed.cust_sku || "", bm_sku: parsed.bm_sku || "",
-      qty: parsed.qty || "", unit: parsed.unit || "", source: "QR",
+      qty: parsed.qty || "", unit: parsed.unit || "", source: "QR", frameSnapshot,
     };
     renderResult();
-    runTagOcr(++scanToken);
   }
 
-  // Runs in the background against the already-frozen scan frame, purely as
-  // a suggestion - it never blocks picking a fill level or saving. A stale
-  // result (the user already saved/cancelled/re-scanned) is dropped via the
-  // token check.
-  async function runTagOcr(myToken) {
-    const field = $("tagNumberInput");
-    if (!field || !scanCanvas) return;
-    field.placeholder = "Detecting…";
+  // On-demand only (tapped by the user), never automatic - this keeps the
+  // heavier OCR library and per-call recognition time fully off the live
+  // scanning path.
+  async function detectTagFromPhoto() {
+    const p = pendingScan;
+    const btn = $("detectTagBtn");
+    if (!p || !p.frameSnapshot || !btn) return;
+    btn.disabled = true; btn.textContent = "Detecting…";
     try {
       const worker = await getOcrWorker();
-      const blob = await new Promise(res => scanCanvas.toBlob(res, "image/jpeg", 0.9));
-      const { data } = await worker.recognize(blob);
-      if (myToken !== scanToken) return;
+      const { data } = await worker.recognize(p.frameSnapshot);
+      if (pendingScan !== p) return; // user moved on to a different scan meanwhile
       const tag = extractTagNumber(data.text);
-      const liveField = $("tagNumberInput");
-      if (liveField) {
-        liveField.placeholder = "From the yellow tag";
-        if (tag && !liveField.value) liveField.value = tag;
+      const field = $("tagNumberInput");
+      if (field) {
+        if (tag) field.value = tag;
+        else showToast("Could not find a tag number in that photo", true);
       }
     } catch (e) {
-      const liveField = $("tagNumberInput");
-      if (liveField) liveField.placeholder = "From the yellow tag";
+      showToast("Detect failed: " + e.message, true);
+    } finally {
+      const liveBtn = $("detectTagBtn");
+      if (liveBtn) { liveBtn.disabled = false; liveBtn.textContent = "Detect"; }
     }
   }
 
@@ -459,7 +465,11 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       '<div class="sku">' + esc(p.sku || "(no SKU)") + (p.vendor ? " &middot; " + esc(p.vendor) : "") + "</div>" +
       (p.bm_sku ? '<div class="row"><span>Benjamin Moore</span><span>' + esc(p.bm_sku) + "</span></div>" : "") +
       (p.qty ? '<div class="row"><span>Nominal size</span><span>' + esc(p.qty) + " " + esc(p.unit) + "</span></div>" : "") +
-      '<div class="field" style="margin-top:12px"><label>Tag #</label><input type="text" inputmode="numeric" id="tagNumberInput" placeholder="From the yellow tag"></div>' +
+      '<div class="field" style="margin-top:12px"><label>Tag #</label>' +
+      '<div style="display:flex;gap:8px">' +
+      '<input type="text" inputmode="numeric" id="tagNumberInput" placeholder="From the yellow tag" style="flex:1">' +
+      (p.frameSnapshot ? '<button type="button" id="detectTagBtn">Detect</button>' : "") +
+      "</div></div>" +
       '<div class="fillGrid">' + FILL_LEVELS.map(f =>
         '<button type="button" class="fillBtn" data-fill="' + esc(f) + '">' + esc(f) + "</button>"
       ).join("") + "</div>" +
@@ -473,6 +483,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     });
     $("cancelResultBtn").onclick = () => { pendingScan = null; $("resultArea").innerHTML = ""; resumeScanLoop(); };
     $("saveResultBtn").onclick = saveScan;
+    if (p.frameSnapshot) $("detectTagBtn").onclick = detectTagFromPhoto;
   }
 
   async function saveScan() {
