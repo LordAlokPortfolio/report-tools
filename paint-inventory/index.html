@@ -49,6 +49,10 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .entryRow .color{font-size:14px;font-weight:700}
 .entryRow .meta{font-size:12px;color:#5b6b7c;margin-top:2px}
 #refreshListBtn{font-size:13px;padding:6px 12px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:14px}
+.loadingBox{padding:20px 16px;text-align:center;color:#5b6b7c}
+.progressOuter{width:100%;height:6px;background:#eef2f6;border-radius:3px;overflow:hidden}
+.progressInner{height:100%;background:#1e5a96;width:0%}
+#loadingMsg{font-size:12px;color:#5b6b7c;margin-top:6px}
 </style></head><body>
 <header><span>Custom Paint Inventory</span><span id="src" class="badge off">NOT CONNECTED</span></header>
 <div id="buildInfo">Build: v3</div>
@@ -263,14 +267,42 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     out.push(cur);
     return out;
   }
-  async function getCsvContent() {
+  function formatBytes(n) {
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(0) + " KB";
+    return (n / 1024 / 1024).toFixed(1) + " MB";
+  }
+  // onProgress(fraction, receivedBytes, totalBytes) - fraction is null when
+  // the server didn't send a Content-Length, so the caller can show raw
+  // bytes received instead of guessing a percentage.
+  async function getCsvContent(onProgress) {
     await ensureTargetFolder();
     const found = await graph(`/drives/${targetFolder.driveId}/items/${targetFolder.id}/children?$select=id,name&$top=200`);
     const match = (found.value || []).find(i => i.name === CSV_FILENAME);
     if (!match) return null;
     csvFileItemId = match.id;
-    const blob = await graph(`/drives/${targetFolder.driveId}/items/${targetFolder.id}:/${encodeURIComponent(CSV_FILENAME)}:/content`, "GET", null, "blob");
-    return await blob.text();
+    const url = `https://graph.microsoft.com/v1.0/drives/${targetFolder.driveId}/items/${targetFolder.id}:/${encodeURIComponent(CSV_FILENAME)}:/content`;
+    const res = await fetch(url, { headers: { Authorization: "Bearer " + token } });
+    if (!res.ok) {
+      const txt = await res.text();
+      const err = new Error("OneDrive said " + res.status + ": " + txt.slice(0, 300));
+      err.status = res.status;
+      throw err;
+    }
+    if (!onProgress || !res.body || !res.body.getReader) return await res.text();
+    const total = Number(res.headers.get("Content-Length")) || 0;
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let received = 0, text = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.length;
+      text += decoder.decode(value, { stream: true });
+      onProgress(total ? received / total : null, received, total);
+    }
+    text += decoder.decode();
+    return text;
   }
   async function putCsvContent(text) {
     await ensureTargetFolder();
@@ -599,9 +631,24 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     $("searchInput").setSelectionRange(listSearch.length, listSearch.length);
   }
   async function refreshList() {
-    $("list").innerHTML = '<div class="empty">Loading entries from OneDrive&hellip;</div>';
+    $("list").innerHTML = '<div class="loadingBox">' +
+      '<div class="progressOuter"><div class="progressInner" id="progressInner"></div></div>' +
+      '<div id="loadingMsg">Loading entries from OneDrive&hellip;</div>' +
+      "</div>";
+    const slowTimer = setTimeout(() => {
+      const msg = $("loadingMsg");
+      if (msg) msg.textContent = (msg.textContent || "") + " (taking longer than usual)";
+    }, 8000);
     try {
-      const text = await getCsvContent();
+      const text = await getCsvContent((frac, received, total) => {
+        const bar = $("progressInner"), msg = $("loadingMsg");
+        if (frac !== null) {
+          if (bar) bar.style.width = Math.round(frac * 100) + "%";
+          if (msg) msg.textContent = Math.round(frac * 100) + "% (" + formatBytes(received) + " of " + formatBytes(total) + ")";
+        } else {
+          if (msg) msg.textContent = formatBytes(received) + " loaded…";
+        }
+      });
       const lines = (text || "").split(/\r?\n/).filter(l => l.trim().length);
       entries = lines.slice(1).map(line => {
         const [ts, tagNumber, type, vendor, color, sku, custSku, bmSku, qty, unit, fill, source] = parseCsvLine(line);
@@ -616,6 +663,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
         return;
       }
       $("list").innerHTML = '<div class="empty">Could not load entries: ' + esc(e.message) + "</div>";
+    } finally {
+      clearTimeout(slowTimer);
     }
   }
 
