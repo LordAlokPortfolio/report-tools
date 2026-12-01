@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Paint Custom Inventory</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Paint Inventory">
+<meta name="theme-color" content="#1d2733">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+body{font-family:-apple-system,Segoe UI,Arial,sans-serif;margin:0;color:#1d2733;background:#f5f6f8;font-size:16px;padding-bottom:env(safe-area-inset-bottom)}
+header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.badge{font-size:12px;padding:3px 9px;border-radius:10px;font-weight:700}
+.badge.off{background:#8a97a3;color:#fff}.badge.live{background:#2e9e5b;color:#fff}
+#buildInfo{padding:5px 16px;font-size:11px;color:#8a97a3;background:#fff;border-bottom:1px solid #eef2f6}
+#auth{padding:10px 16px;background:#fff;border-bottom:1px solid #dde3ea;font-size:14px;color:#4a5a6a}
+#auth button{font-size:16px;padding:10px 16px;border:1px solid #1d2733;background:#1d2733;color:#fff;border-radius:8px;margin-top:8px}
+#toast{display:none;padding:12px 16px;background:#2e9e5b;color:#fff;font-weight:700;text-align:center;font-size:15px}
+#toast.err{background:#c0392b}
+#tabs{display:none;gap:8px;padding:10px 16px 0}
+.tabBtn{font-size:14px;font-weight:700;padding:10px 16px;border:1px solid #1d2733;background:#fff;color:#1d2733;border-radius:8px}
+.tabBtn.active{background:#1d2733;color:#fff}
+#capture,#list{display:none;padding:14px}
+#capture.show,#list.show{display:block}
+.scanWrap{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:3/4}
+.scanWrap video{width:100%;height:100%;object-fit:cover;display:block}
+.scanHint{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#fff;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+#manualBtn{width:100%;font-size:15px;font-weight:700;padding:12px;margin-top:10px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:8px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;font-weight:700;color:#5b6b7c;text-transform:uppercase;letter-spacing:.03em;margin-bottom:5px}
+.field input[type=text]{width:100%;height:46px;padding:0 12px;font-size:16px;border:1px solid #9aa7b5;border-radius:8px}
+.resultCard{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:14px;margin-top:10px}
+.resultCard .color{font-size:18px;font-weight:700}
+.resultCard .sku{font-size:13px;color:#5b6b7c;margin-top:2px}
+.resultCard .row{display:flex;justify-content:space-between;font-size:13px;color:#5b6b7c;margin-top:8px;padding-top:8px;border-top:1px solid #eef2f6}
+.fillGrid{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.fillBtn{flex:1 1 calc(33.333% - 8px);min-width:90px;font-size:14px;font-weight:700;padding:14px 6px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:8px}
+.fillBtn.sel{background:#1e5a96;border-color:#1e5a96;color:#fff}
+.row2{display:flex;gap:10px;margin-top:14px}
+.row2 button{flex:1;font-size:15px;font-weight:700;padding:12px;min-height:44px;border:none;border-radius:8px}
+#cancelResultBtn{background:#fff;border:1px solid #9aa7b5 !important;color:#1d2733}
+#saveResultBtn{background:#2e9e5b;color:#fff}
+#saveResultBtn:disabled{opacity:.5}
+.empty{padding:40px 16px;text-align:center;color:#5b6b7c;width:100%}
+#searchInput{width:100%;height:44px;padding:0 12px;font-size:16px;border:1px solid #9aa7b5;border-radius:8px;margin-bottom:10px}
+.entryRow{padding:10px 4px;border-bottom:1px solid #eef2f6}
+.entryRow .color{font-size:14px;font-weight:700}
+.entryRow .meta{font-size:12px;color:#5b6b7c;margin-top:2px}
+#refreshListBtn{font-size:13px;padding:6px 12px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:14px}
+</style></head><body>
+<header><span>Paint Custom Inventory</span><span id="src" class="badge off">NOT CONNECTED</span></header>
+<div id="buildInfo">Build: v1</div>
+<div id="toast"></div>
+<div id="auth">
+  <div id="status">Loading...</div>
+  <button id="signIn" style="display:none">Sign in with Microsoft</button>
+</div>
+<div id="tabs">
+  <button type="button" class="tabBtn" id="tabCapture">Scan</button>
+  <button type="button" class="tabBtn" id="tabList">List</button>
+</div>
+<div id="capture"></div>
+<div id="list"></div>
+
+<script>
+(function () {
+  "use strict";
+  // Same app registration/tenant as the other OneDrive-connected pages in this
+  // toolkit (log/index.html, manifest/index.html, buggy-photos/index.html).
+  const MSAL_CONFIG = {
+    auth: {
+      clientId: "99b2c3fe-cae0-4e09-b49a-5b57c7bdc2ca",
+      authority: "https://login.microsoftonline.com/972ad3c5-73ca-4f41-89d7-56485631c283",
+      redirectUri: window.location.href.split("?")[0].split("#")[0],
+    },
+    cache: { cacheLocation: "localStorage" },
+  };
+  const GRAPH_SCOPES = ["User.Read", "Files.ReadWrite"];
+
+  // =====================================================================
+  // CONFIG
+  // =====================================================================
+  const TOP_FOLDER_NAME = "WAREHOUSE AUDITS 2026";
+  const SUB_FOLDER_NAME = "PAINT INVENTORY";
+  const CSV_FILENAME = "PAINT INVENTORY.csv";
+  const CSV_HEADER = "Timestamp,Type,Vendor,Color,SKU,CustSku,BmSku,NominalQty,Unit,FillLevel,Source";
+  const FILL_LEVELS = ["Full", "3/4", "1/2", "1/4", "Nearly Empty"];
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s === null || s === undefined ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // =====================================================================
+  // MICROSOFT SIGN-IN (same redirect-based pattern as the rest of the toolkit)
+  // =====================================================================
+  let msalApp = null, token = null, msalReadyPromise = null, redirectResult = null;
+  function loadScript(src) {
+    return new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = src; s.onload = res; s.onerror = () => rej(new Error("could not load " + src));
+      document.head.appendChild(s);
+    });
+  }
+  async function ensureMsal() {
+    if (window.msal) return;
+    const urls = [
+      "https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js",
+      "https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js",
+    ];
+    let lastErr;
+    for (const u of urls) { try { await loadScript(u); if (window.msal) return; } catch (e) { lastErr = e; } }
+    throw lastErr || new Error("Microsoft sign-in library did not load.");
+  }
+  // QR decoding needs a real decode algorithm, not something worth
+  // hand-writing - jsQR is a small, dependency-free, MIT-licensed library,
+  // loaded the same CDN-script way MSAL already is in this toolkit.
+  async function ensureJsQR() {
+    if (window.jsQR) return;
+    const urls = [
+      "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js",
+      "https://unpkg.com/jsqr@1.4.0/dist/jsQR.js",
+    ];
+    let lastErr;
+    for (const u of urls) { try { await loadScript(u); if (window.jsQR) return; } catch (e) { lastErr = e; } }
+    throw lastErr || new Error("QR scanning library did not load.");
+  }
+  function showSignInNeeded(msg) {
+    $("status").textContent = msg;
+    $("signIn").style.display = "";
+    $("signIn").onclick = signIn;
+    $("auth").style.display = "";
+    $("tabs").style.display = "none";
+    stopScanLoop();
+    $("capture").className = ""; $("capture").innerHTML = "";
+    $("list").className = ""; $("list").innerHTML = "";
+  }
+  async function signIn() {
+    try {
+      const app = await getMsalApp();
+      await app.loginRedirect({ scopes: GRAPH_SCOPES });
+    } catch (e) { $("status").textContent = "Sign-in failed: " + e.message; }
+  }
+  async function getMsalApp() {
+    if (!msalReadyPromise) {
+      msalReadyPromise = (async () => {
+        await ensureMsal();
+        msalApp = msalApp || new msal.PublicClientApplication(MSAL_CONFIG);
+        await msalApp.initialize();
+        redirectResult = await msalApp.handleRedirectPromise();
+        return msalApp;
+      })();
+    }
+    return msalReadyPromise;
+  }
+  async function trySilent() {
+    try {
+      const app = await getMsalApp();
+      if (redirectResult) { token = redirectResult.accessToken; return true; }
+      if (!Object.keys(localStorage).some(k => k.includes("msal"))) return false;
+      const accounts = app.getAllAccounts();
+      if (!accounts.length) return false;
+      const tr = await app.acquireTokenSilent({ scopes: GRAPH_SCOPES, account: accounts[0] });
+      token = tr.accessToken;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // =====================================================================
+  // THE ONLY NETWORK DOOR. Reads are unrestricted. Writes are hard-blocked
+  // unless the path is exactly: (a) creating the one expected subfolder
+  // inside the already-resolved WAREHOUSE AUDITS 2026 folder, or (b) a PUT
+  // of the one CSV log file's own content. This page never calls any
+  // sharing/permissions endpoint.
+  // =====================================================================
+  let topFolder = null, targetFolder = null, csvFileItemId = null;
+  async function graph(path, method, body, kind) {
+    method = method || "GET";
+    const isFolderCreate = method === "POST" && topFolder &&
+      path === `/drives/${topFolder.driveId}/items/${topFolder.id}/children` &&
+      body && body.folder && body.name === SUB_FOLDER_NAME;
+    const isCsvWrite = method === "PUT" && targetFolder &&
+      path === `/drives/${targetFolder.driveId}/items/${targetFolder.id}:/${encodeURIComponent(CSV_FILENAME)}:/content`;
+    if (method !== "GET" && !isFolderCreate && !isCsvWrite) {
+      throw new Error("Blocked: this page can only create its own folder and write to the one inventory CSV.");
+    }
+    const headers = { Authorization: "Bearer " + token };
+    let sendBody;
+    if (body !== undefined && body !== null) {
+      if (body instanceof Blob) { sendBody = body; headers["Content-Type"] = body.type || "application/octet-stream"; }
+      else { sendBody = JSON.stringify(body); headers["Content-Type"] = "application/json"; }
+    }
+    const res = await fetch("https://graph.microsoft.com/v1.0" + path, { method, headers, body: sendBody });
+    if (!res.ok) {
+      const txt = await res.text();
+      const err = new Error("OneDrive said " + res.status + ": " + txt.slice(0, 300));
+      err.status = res.status;
+      throw err;
+    }
+    if (res.status === 204) return null;
+    if (kind === "blob") return res.blob();
+    return res.json();
+  }
+
+  async function findFolderByName(name) {
+    const found = await graph(`/me/drive/root/search(q='${encodeURIComponent(name)}')?$select=id,name,folder,parentReference`);
+    const match = (found.value || []).find(i => i.folder && i.name === name);
+    return match ? { id: match.id, driveId: match.parentReference.driveId } : null;
+  }
+  async function findChildFolder(parent, name) {
+    const children = await graph(`/drives/${parent.driveId}/items/${parent.id}/children?$select=id,name,folder&$top=200`);
+    const match = (children.value || []).find(i => i.folder && i.name === name);
+    return match ? { id: match.id, driveId: parent.driveId } : null;
+  }
+  async function ensureTargetFolder() {
+    if (targetFolder) return targetFolder;
+    topFolder = await findFolderByName(TOP_FOLDER_NAME);
+    if (!topFolder) throw new Error('Could not find a folder named "' + TOP_FOLDER_NAME + '".');
+    let sub = await findChildFolder(topFolder, SUB_FOLDER_NAME);
+    if (!sub) {
+      const created = await graph(`/drives/${topFolder.driveId}/items/${topFolder.id}/children`, "POST",
+        { name: SUB_FOLDER_NAME, folder: {}, "@microsoft.graph.conflictBehavior": "fail" });
+      sub = { id: created.id, driveId: topFolder.driveId };
+    }
+    targetFolder = sub;
+    return targetFolder;
+  }
+
+  function csvField(v) {
+    v = String(v === null || v === undefined ? "" : v);
+    return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }
+  function csvRow(fields) { return fields.map(csvField).join(",") + "\r\n"; }
+  function parseCsvLine(line) {
+    const out = []; let cur = ""; let inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (inQ) { if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else inQ = false; } else cur += c; }
+      else if (c === '"') inQ = true;
+      else if (c === ",") { out.push(cur); cur = ""; }
+      else cur += c;
+    }
+    out.push(cur);
+    return out;
+  }
+  async function getCsvContent() {
+    await ensureTargetFolder();
+    const found = await graph(`/drives/${targetFolder.driveId}/items/${targetFolder.id}/children?$select=id,name&$top=200`);
+    const match = (found.value || []).find(i => i.name === CSV_FILENAME);
+    if (!match) return null;
+    csvFileItemId = match.id;
+    const blob = await graph(`/drives/${targetFolder.driveId}/items/${targetFolder.id}:/${encodeURIComponent(CSV_FILENAME)}:/content`, "GET", null, "blob");
+    return await blob.text();
+  }
+  async function putCsvContent(text) {
+    await ensureTargetFolder();
+    await graph(`/drives/${targetFolder.driveId}/items/${targetFolder.id}:/${encodeURIComponent(CSV_FILENAME)}:/content`, "PUT", new Blob([text], { type: "text/csv" }));
+  }
+  // Re-reads right before appending, same pattern as every other shared CSV
+  // in this toolkit, so two near-simultaneous scans don't overwrite each
+  // other's row.
+  async function appendRow(row) {
+    let current = await getCsvContent();
+    if (!current || !current.trim()) current = CSV_HEADER + "\r\n";
+    if (!current.endsWith("\n")) current += "\r\n";
+    try {
+      await putCsvContent(current + row);
+    } catch (e) {
+      if (e.status === 401 && await trySilent()) {
+        current = await getCsvContent();
+        if (!current || !current.trim()) current = CSV_HEADER + "\r\n";
+        if (!current.endsWith("\n")) current += "\r\n";
+        await putCsvContent(current + row);
+        return;
+      }
+      throw e;
+    }
+  }
+
+  // =====================================================================
+  // QR PARSING
+  // =====================================================================
+  // Some can labels' QR generators emit a trailing comma before the closing
+  // brace, which breaks strict JSON.parse - strip it before parsing. Field
+  // values often carry stray leading spaces too (" oxford white") - trim them.
+  function parseQrJson(raw) {
+    const cleaned = String(raw || "").trim().replace(/,(\s*[}\]])/g, "$1");
+    const obj = JSON.parse(cleaned);
+    const out = {};
+    for (const k in obj) out[k] = typeof obj[k] === "string" ? obj[k].trim() : obj[k];
+    return out;
+  }
+
+  function showToast(msg, isErr) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.className = isErr ? "err" : "";
+    t.style.display = "block";
+    clearTimeout(showToast._h);
+    showToast._h = setTimeout(() => { t.style.display = "none"; }, 2200);
+  }
+
+  // =====================================================================
+  // STATE
+  // =====================================================================
+  let activeTab = "capture";
+  let entries = [];
+  let pendingScan = null;   // the parsed QR/manual fields waiting on a fill-level pick
+  let selectedFill = null;
+  let videoStream = null, scanRafId = null, scanCanvas = null, scanCtx = null;
+
+  // =====================================================================
+  // CAPTURE TAB - live camera QR scan, or manual entry fallback
+  // =====================================================================
+  function renderCapture() {
+    const el = $("capture");
+    el.innerHTML =
+      '<div class="scanWrap"><video id="qrVideo" autoplay playsinline muted></video>' +
+      '<div class="scanHint" id="scanHint">Point the camera at the QR code on the can.</div></div>' +
+      '<button type="button" id="manualBtn">No QR code - enter manually</button>' +
+      '<div id="resultArea"></div>';
+    $("manualBtn").onclick = renderManualEntry;
+    startScanLoop();
+  }
+
+  async function startScanLoop() {
+    try {
+      await ensureJsQR();
+      videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      const video = $("qrVideo");
+      if (!video) { stopScanLoop(); return; }
+      video.srcObject = videoStream;
+      scanCanvas = document.createElement("canvas");
+      scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
+      const tick = () => {
+        scanRafId = requestAnimationFrame(tick);
+        if (!video.videoWidth) return;
+        scanCanvas.width = video.videoWidth; scanCanvas.height = video.videoHeight;
+        scanCtx.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
+        const img = scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+        const code = window.jsQR(img.data, img.width, img.height);
+        if (code && code.data) onQrDetected(code.data);
+      };
+      scanRafId = requestAnimationFrame(tick);
+    } catch (e) {
+      const hint = $("scanHint");
+      if (hint) hint.textContent = "Could not access the camera: " + e.message + " - use manual entry instead.";
+    }
+  }
+  function stopScanLoop() {
+    if (scanRafId) cancelAnimationFrame(scanRafId);
+    scanRafId = null;
+    if (videoStream) { videoStream.getTracks().forEach(t => t.stop()); videoStream = null; }
+  }
+  function pauseScanLoop() { if (scanRafId) { cancelAnimationFrame(scanRafId); scanRafId = null; } }
+  function resumeScanLoop() {
+    if (scanRafId || !videoStream) return;
+    const video = $("qrVideo");
+    if (!video) return;
+    const tick = () => {
+      scanRafId = requestAnimationFrame(tick);
+      if (!video.videoWidth) return;
+      scanCanvas.width = video.videoWidth; scanCanvas.height = video.videoHeight;
+      scanCtx.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
+      const img = scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+      const code = window.jsQR(img.data, img.width, img.height);
+      if (code && code.data) onQrDetected(code.data);
+    };
+    scanRafId = requestAnimationFrame(tick);
+  }
+
+  function onQrDetected(raw) {
+    if (pendingScan) return; // already showing a result - ignore re-detects until it's resolved
+    let parsed;
+    try {
+      parsed = parseQrJson(raw);
+    } catch (e) {
+      return; // not a recognizable code - keep scanning silently
+    }
+    pauseScanLoop();
+    pendingScan = {
+      type: parsed.type || "", vendor: parsed.vendor || "", color: parsed.color || "",
+      sku: parsed.sku || "", cust_sku: parsed.cust_sku || "", bm_sku: parsed.bm_sku || "",
+      qty: parsed.qty || "", unit: parsed.unit || "", source: "QR",
+    };
+    renderResult();
+  }
+
+  function renderManualEntry() {
+    pauseScanLoop();
+    $("resultArea").innerHTML =
+      '<div class="resultCard">' +
+      '<div class="field"><label>Color</label><input type="text" id="manColor"></div>' +
+      '<div class="field"><label>SKU</label><input type="text" id="manSku"></div>' +
+      '<div class="field"><label>Vendor</label><input type="text" id="manVendor"></div>' +
+      '<div class="row2"><button type="button" id="cancelManualBtn">Cancel</button>' +
+      '<button type="button" id="useManualBtn">Continue</button></div>' +
+      "</div>";
+    $("cancelManualBtn").onclick = () => { $("resultArea").innerHTML = ""; resumeScanLoop(); };
+    $("useManualBtn").onclick = () => {
+      const color = $("manColor").value.trim(), sku = $("manSku").value.trim(), vendor = $("manVendor").value.trim();
+      if (!color && !sku) { showToast("Enter at least a color or SKU", true); return; }
+      pendingScan = { type: "", vendor, color, sku, cust_sku: "", bm_sku: "", qty: "", unit: "", source: "Manual" };
+      renderResult();
+    };
+  }
+
+  function renderResult() {
+    selectedFill = null;
+    const p = pendingScan;
+    $("resultArea").innerHTML =
+      '<div class="resultCard">' +
+      '<div class="color">' + esc(p.color || "(no color)") + "</div>" +
+      '<div class="sku">' + esc(p.sku || "(no SKU)") + (p.vendor ? " &middot; " + esc(p.vendor) : "") + "</div>" +
+      (p.bm_sku ? '<div class="row"><span>Benjamin Moore</span><span>' + esc(p.bm_sku) + "</span></div>" : "") +
+      (p.qty ? '<div class="row"><span>Nominal size</span><span>' + esc(p.qty) + " " + esc(p.unit) + "</span></div>" : "") +
+      '<div class="fillGrid">' + FILL_LEVELS.map(f =>
+        '<button type="button" class="fillBtn" data-fill="' + esc(f) + '">' + esc(f) + "</button>"
+      ).join("") + "</div>" +
+      '<div class="row2"><button type="button" id="cancelResultBtn">Cancel</button>' +
+      '<button type="button" id="saveResultBtn" disabled>Save</button></div>' +
+      "</div>";
+    $("resultArea").querySelectorAll(".fillBtn").forEach(b => b.onclick = () => {
+      selectedFill = b.dataset.fill;
+      $("resultArea").querySelectorAll(".fillBtn").forEach(x => x.classList.toggle("sel", x === b));
+      $("saveResultBtn").disabled = false;
+    });
+    $("cancelResultBtn").onclick = () => { pendingScan = null; $("resultArea").innerHTML = ""; resumeScanLoop(); };
+    $("saveResultBtn").onclick = saveScan;
+  }
+
+  async function saveScan() {
+    if (!pendingScan || !selectedFill) return;
+    const btn = $("saveResultBtn");
+    btn.disabled = true; btn.textContent = "Saving…";
+    const p = pendingScan;
+    try {
+      const row = csvRow([new Date().toISOString(), p.type, p.vendor, p.color, p.sku, p.cust_sku, p.bm_sku, p.qty, p.unit, selectedFill, p.source]);
+      await appendRow(row);
+      entries.unshift({ timestamp: Date.now(), type: p.type, vendor: p.vendor, color: p.color, sku: p.sku, custSku: p.cust_sku, bmSku: p.bm_sku, qty: p.qty, unit: p.unit, fill: selectedFill, source: p.source });
+      showToast("Saved — " + (p.color || p.sku));
+      pendingScan = null;
+      $("resultArea").innerHTML = "";
+      resumeScanLoop();
+    } catch (e) {
+      showToast("Could not save: " + e.message, true);
+      btn.disabled = false; btn.textContent = "Save";
+    }
+  }
+
+  // =====================================================================
+  // LIST TAB
+  // =====================================================================
+  function fmtWhen(ts) {
+    const d = new Date(ts);
+    return d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+  let listSearch = "";
+  function renderList() {
+    const el = $("list");
+    const q = listSearch.trim().toLowerCase();
+    const visible = !q ? entries : entries.filter(e =>
+      (e.color + " " + e.sku + " " + e.vendor + " " + e.bmSku).toLowerCase().includes(q));
+    el.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+      '<span style="font-size:12px;color:#5b6b7c">' + visible.length + " of " + entries.length + "</span>" +
+      '<button type="button" id="refreshListBtn">Refresh</button></div>' +
+      '<input type="text" id="searchInput" placeholder="Search color, SKU, vendor..." value="' + esc(listSearch) + '">' +
+      (entries.length
+        ? (visible.length
+          ? visible.map(e =>
+            '<div class="entryRow"><div class="color">' + esc(e.color || "(no color)") + "</div>" +
+            '<div class="meta">' + esc(e.sku || "(no SKU)") + (e.vendor ? " &middot; " + esc(e.vendor) : "") +
+            " &middot; " + esc(e.fill) + " &middot; " + fmtWhen(e.timestamp) + "</div></div>"
+          ).join("")
+          : '<div class="empty">No entries match that search.</div>')
+        : '<div class="empty">No entries yet.</div>');
+    $("refreshListBtn").onclick = refreshList;
+    $("searchInput").oninput = e => { listSearch = e.target.value; renderList(); };
+    $("searchInput").focus();
+    $("searchInput").setSelectionRange(listSearch.length, listSearch.length);
+  }
+  async function refreshList() {
+    $("list").innerHTML = '<div class="empty">Loading entries from OneDrive&hellip;</div>';
+    try {
+      const text = await getCsvContent();
+      const lines = (text || "").split(/\r?\n/).filter(l => l.trim().length);
+      entries = lines.slice(1).map(line => {
+        const [ts, type, vendor, color, sku, custSku, bmSku, qty, unit, fill, source] = parseCsvLine(line);
+        return { timestamp: new Date(ts).getTime() || 0, type, vendor, color, sku, custSku, bmSku, qty, unit, fill, source };
+      });
+      entries.sort((a, b) => b.timestamp - a.timestamp);
+      renderList();
+    } catch (e) {
+      if (e.status === 401) { showSignInNeeded("Your sign-in expired. Please sign in again."); return; }
+      if (e.status === 403 || e.status === 404) {
+        $("list").innerHTML = '<div class="empty">You don\'t have access to this folder.</div>';
+        return;
+      }
+      $("list").innerHTML = '<div class="empty">Could not load entries: ' + esc(e.message) + "</div>";
+    }
+  }
+
+  function switchTab(tab) {
+    activeTab = tab;
+    $("tabCapture").classList.toggle("active", tab === "capture");
+    $("tabList").classList.toggle("active", tab === "list");
+    $("capture").className = tab === "capture" ? "show" : "";
+    $("list").className = tab === "list" ? "show" : "";
+    if (tab === "capture") { if (!videoStream) renderCapture(); else resumeScanLoop(); }
+    if (tab === "list") { stopScanLoop(); refreshList(); }
+  }
+  $("tabCapture").onclick = () => switchTab("capture");
+  $("tabList").onclick = () => switchTab("list");
+
+  async function boot() {
+    const signedIn = await trySilent();
+    if (!signedIn) {
+      showSignInNeeded("Sign in with your work Microsoft account to use Paint Custom Inventory.");
+      return;
+    }
+    $("src").textContent = "CONNECTED";
+    $("src").className = "badge live";
+    $("auth").style.display = "none";
+    $("tabs").style.display = "flex";
+    renderCapture();
+    switchTab("capture");
+  }
+
+  boot();
+})();
+</script>
+</body></html>
