@@ -42,6 +42,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 #saveResultBtn:disabled{opacity:.5}
 .empty{padding:40px 16px;text-align:center;color:#5b6b7c;width:100%}
 #searchInput{width:100%;height:44px;padding:0 12px;font-size:16px;border:1px solid #9aa7b5;border-radius:8px;margin-bottom:10px}
+#sortSelect{width:100%;height:44px;padding:0 10px;font-size:15px;border:1px solid #9aa7b5;border-radius:8px;margin-bottom:10px;background:#fff;color:#1d2733}
 .entryRow{padding:10px 4px;border-bottom:1px solid #eef2f6}
 .entryRow .color{font-size:14px;font-weight:700}
 .entryRow .meta{font-size:12px;color:#5b6b7c;margin-top:2px}
@@ -82,7 +83,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   const TOP_FOLDER_NAME = "WAREHOUSE AUDITS 2026";
   const SUB_FOLDER_NAME = "PAINT INVENTORY";
   const CSV_FILENAME = "PAINT INVENTORY.csv";
-  const CSV_HEADER = "Timestamp,Type,Vendor,Color,SKU,CustSku,BmSku,NominalQty,Unit,FillLevel,Source";
+  const CSV_HEADER = "Timestamp,TagNumber,Type,Vendor,Color,SKU,CustSku,BmSku,NominalQty,Unit,FillLevel,Source";
   const FILL_LEVELS = ["Full", "3/4", "1/2", "1/4", "Nearly Empty"];
 
   const $ = id => document.getElementById(id);
@@ -121,6 +122,26 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     let lastErr;
     for (const u of urls) { try { await loadScript(u); if (window.jsQR) return; } catch (e) { lastErr = e; } }
     throw lastErr || new Error("QR scanning library did not load.");
+  }
+  // Tag # OCR assist is a background guess, never a requirement - if this
+  // library or worker fails to load, the Tag # field just stays a plain
+  // manual field (its existing fallback).
+  let ocrWorkerPromise = null;
+  async function getOcrWorker() {
+    if (!ocrWorkerPromise) {
+      ocrWorkerPromise = (async () => {
+        if (!window.Tesseract) {
+          await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js");
+        }
+        if (!window.Tesseract) throw new Error("OCR library did not load.");
+        return Tesseract.createWorker("eng");
+      })();
+    }
+    return ocrWorkerPromise;
+  }
+  function extractTagNumber(text) {
+    const m = String(text || "").match(/TAG\s*[:：]?\s*([0-9A-Z-]{4,})/i);
+    return m ? m[1].toUpperCase() : "";
   }
   function showSignInNeeded(msg) {
     $("status").textContent = msg;
@@ -366,6 +387,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     scanRafId = requestAnimationFrame(tick);
   }
 
+  let scanToken = 0;
   function onQrDetected(raw) {
     if (pendingScan) return; // already showing a result - ignore re-detects until it's resolved
     let parsed;
@@ -381,6 +403,32 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       qty: parsed.qty || "", unit: parsed.unit || "", source: "QR",
     };
     renderResult();
+    runTagOcr(++scanToken);
+  }
+
+  // Runs in the background against the already-frozen scan frame, purely as
+  // a suggestion - it never blocks picking a fill level or saving. A stale
+  // result (the user already saved/cancelled/re-scanned) is dropped via the
+  // token check.
+  async function runTagOcr(myToken) {
+    const field = $("tagNumberInput");
+    if (!field || !scanCanvas) return;
+    field.placeholder = "Detecting…";
+    try {
+      const worker = await getOcrWorker();
+      const blob = await new Promise(res => scanCanvas.toBlob(res, "image/jpeg", 0.9));
+      const { data } = await worker.recognize(blob);
+      if (myToken !== scanToken) return;
+      const tag = extractTagNumber(data.text);
+      const liveField = $("tagNumberInput");
+      if (liveField) {
+        liveField.placeholder = "From the yellow tag";
+        if (tag && !liveField.value) liveField.value = tag;
+      }
+    } catch (e) {
+      const liveField = $("tagNumberInput");
+      if (liveField) liveField.placeholder = "From the yellow tag";
+    }
   }
 
   function renderManualEntry() {
@@ -411,6 +459,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       '<div class="sku">' + esc(p.sku || "(no SKU)") + (p.vendor ? " &middot; " + esc(p.vendor) : "") + "</div>" +
       (p.bm_sku ? '<div class="row"><span>Benjamin Moore</span><span>' + esc(p.bm_sku) + "</span></div>" : "") +
       (p.qty ? '<div class="row"><span>Nominal size</span><span>' + esc(p.qty) + " " + esc(p.unit) + "</span></div>" : "") +
+      '<div class="field" style="margin-top:12px"><label>Tag #</label><input type="text" inputmode="numeric" id="tagNumberInput" placeholder="From the yellow tag"></div>' +
       '<div class="fillGrid">' + FILL_LEVELS.map(f =>
         '<button type="button" class="fillBtn" data-fill="' + esc(f) + '">' + esc(f) + "</button>"
       ).join("") + "</div>" +
@@ -429,12 +478,13 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   async function saveScan() {
     if (!pendingScan || !selectedFill) return;
     const btn = $("saveResultBtn");
+    const tagNumber = ($("tagNumberInput").value || "").trim();
     btn.disabled = true; btn.textContent = "Saving…";
     const p = pendingScan;
     try {
-      const row = csvRow([new Date().toISOString(), p.type, p.vendor, p.color, p.sku, p.cust_sku, p.bm_sku, p.qty, p.unit, selectedFill, p.source]);
+      const row = csvRow([new Date().toISOString(), tagNumber, p.type, p.vendor, p.color, p.sku, p.cust_sku, p.bm_sku, p.qty, p.unit, selectedFill, p.source]);
       await appendRow(row);
-      entries.unshift({ timestamp: Date.now(), type: p.type, vendor: p.vendor, color: p.color, sku: p.sku, custSku: p.cust_sku, bmSku: p.bm_sku, qty: p.qty, unit: p.unit, fill: selectedFill, source: p.source });
+      entries.unshift({ timestamp: Date.now(), tagNumber, type: p.type, vendor: p.vendor, color: p.color, sku: p.sku, custSku: p.cust_sku, bmSku: p.bm_sku, qty: p.qty, unit: p.unit, fill: selectedFill, source: p.source });
       showToast("Saved — " + (p.color || p.sku));
       pendingScan = null;
       $("resultArea").innerHTML = "";
@@ -453,20 +503,37 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     return d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
   let listSearch = "";
+  let listSort = "newest";
+  const FILL_ORDER = { "Nearly Empty": 0, "1/4": 1, "1/2": 2, "3/4": 3, "Full": 4 };
+  const SORTERS = {
+    newest: (a, b) => b.timestamp - a.timestamp,
+    oldest: (a, b) => a.timestamp - b.timestamp,
+    color: (a, b) => (a.color || "").localeCompare(b.color || ""),
+    sku: (a, b) => (a.sku || "").localeCompare(b.sku || ""),
+    fillAsc: (a, b) => (FILL_ORDER[a.fill] ?? 99) - (FILL_ORDER[b.fill] ?? 99),
+  };
   function renderList() {
     const el = $("list");
     const q = listSearch.trim().toLowerCase();
-    const visible = !q ? entries : entries.filter(e =>
-      (e.color + " " + e.sku + " " + e.vendor + " " + e.bmSku).toLowerCase().includes(q));
+    const visible = (!q ? entries.slice() : entries.filter(e =>
+      (e.color + " " + e.sku + " " + e.vendor + " " + e.bmSku + " " + e.tagNumber).toLowerCase().includes(q)))
+      .sort(SORTERS[listSort] || SORTERS.newest);
     el.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
       '<span style="font-size:12px;color:#5b6b7c">' + visible.length + " of " + entries.length + "</span>" +
       '<button type="button" id="refreshListBtn">Refresh</button></div>' +
       '<input type="text" id="searchInput" placeholder="Search color, SKU, vendor..." value="' + esc(listSearch) + '">' +
+      '<select id="sortSelect">' +
+      '<option value="newest"' + (listSort === "newest" ? " selected" : "") + '>Newest scanned first</option>' +
+      '<option value="oldest"' + (listSort === "oldest" ? " selected" : "") + '>Oldest scanned first</option>' +
+      '<option value="color"' + (listSort === "color" ? " selected" : "") + '>Color (A-Z)</option>' +
+      '<option value="sku"' + (listSort === "sku" ? " selected" : "") + '>SKU (A-Z)</option>' +
+      '<option value="fillAsc"' + (listSort === "fillAsc" ? " selected" : "") + '>Fill level (lowest first)</option>' +
+      "</select>" +
       (entries.length
         ? (visible.length
           ? visible.map(e =>
-            '<div class="entryRow"><div class="color">' + esc(e.color || "(no color)") + "</div>" +
+            '<div class="entryRow"><div class="color">' + esc(e.color || "(no color)") + (e.tagNumber ? ' <span style="color:#5b6b7c;font-weight:400">#' + esc(e.tagNumber) + "</span>" : "") + "</div>" +
             '<div class="meta">' + esc(e.sku || "(no SKU)") + (e.vendor ? " &middot; " + esc(e.vendor) : "") +
             " &middot; " + esc(e.fill) + " &middot; " + fmtWhen(e.timestamp) + "</div></div>"
           ).join("")
@@ -474,6 +541,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
         : '<div class="empty">No entries yet.</div>');
     $("refreshListBtn").onclick = refreshList;
     $("searchInput").oninput = e => { listSearch = e.target.value; renderList(); };
+    $("sortSelect").onchange = e => { listSort = e.target.value; renderList(); };
     $("searchInput").focus();
     $("searchInput").setSelectionRange(listSearch.length, listSearch.length);
   }
@@ -483,8 +551,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       const text = await getCsvContent();
       const lines = (text || "").split(/\r?\n/).filter(l => l.trim().length);
       entries = lines.slice(1).map(line => {
-        const [ts, type, vendor, color, sku, custSku, bmSku, qty, unit, fill, source] = parseCsvLine(line);
-        return { timestamp: new Date(ts).getTime() || 0, type, vendor, color, sku, custSku, bmSku, qty, unit, fill, source };
+        const [ts, tagNumber, type, vendor, color, sku, custSku, bmSku, qty, unit, fill, source] = parseCsvLine(line);
+        return { timestamp: new Date(ts).getTime() || 0, tagNumber, type, vendor, color, sku, custSku, bmSku, qty, unit, fill, source };
       });
       entries.sort((a, b) => b.timestamp - a.timestamp);
       renderList();
