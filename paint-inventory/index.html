@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Paint Custom Inventory</title>
+<html lang="en"><head><meta charset="utf-8"><title>Custom Paint Inventory</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Paint Inventory">
+<meta name="apple-mobile-web-app-title" content="Custom Paint Inventory">
 <meta name="theme-color" content="#1d2733">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -47,7 +47,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .entryRow .meta{font-size:12px;color:#5b6b7c;margin-top:2px}
 #refreshListBtn{font-size:13px;padding:6px 12px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:14px}
 </style></head><body>
-<header><span>Paint Custom Inventory</span><span id="src" class="badge off">NOT CONNECTED</span></header>
+<header><span>Custom Paint Inventory</span><span id="src" class="badge off">NOT CONNECTED</span></header>
 <div id="buildInfo">Build: v1</div>
 <div id="toast"></div>
 <div id="auth">
@@ -513,7 +513,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   async function boot() {
     const signedIn = await trySilent();
     if (!signedIn) {
-      showSignInNeeded("Sign in with your work Microsoft account to use Paint Custom Inventory.");
+      showSignInNeeded("Sign in with your work Microsoft account to use Custom Paint Inventory.");
       return;
     }
     $("src").textContent = "CONNECTED";
