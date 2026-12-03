@@ -4,53 +4,53 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{font-family:-apple-system,Segoe UI,Arial,sans-serif;margin:0;background:#0b0f14;color:#fff}
-header{padding:calc(10px + env(safe-area-inset-top)) 16px 10px;font-weight:700;font-size:18px;background:#141c26}
-#startBtn{display:block;margin:16px;font-size:16px;font-weight:700;padding:14px;border:none;border-radius:8px;background:#1e5a96;color:#fff;width:calc(100% - 32px)}
+header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;font-size:16px;background:#141c26}
+#startBtn{display:block;margin:10px;font-size:15px;font-weight:700;padding:11px;border:none;border-radius:8px;background:#1e5a96;color:#fff;width:calc(100% - 20px)}
 #videoWrap{position:relative;width:100%;background:#000;overflow:hidden;touch-action:none}
 #video{width:100%;display:block}
 .box{position:absolute;border:3px solid;touch-action:none;user-select:none;-webkit-user-select:none}
 .boxA{border-color:#2ecc71}
 .boxB{border-color:#3498db}
-.box .lbl{position:absolute;top:-22px;left:-3px;font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;white-space:nowrap}
+.box .lbl{position:absolute;top:-20px;left:-3px;font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;white-space:nowrap}
 .boxA .lbl{background:#2ecc71;color:#06250f}
 .boxB .lbl{background:#3498db;color:#04121c}
-#controls{padding:14px 16px;display:none}
+#controls{padding:10px 14px;display:none}
 #controls.show{display:block}
-.sizeRow{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-.sizeRow label{font-size:13px;color:#9fb0c0;white-space:nowrap}
+.sizeRow{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sizeRow label{font-size:12px;color:#9fb0c0;white-space:nowrap}
 .sizeRow input[type=range]{flex:1}
-.readouts{display:flex;gap:10px;margin-bottom:14px}
-.card{flex:1;background:#141c26;border-radius:10px;padding:10px;font-size:13px}
+.readouts{display:flex;gap:8px;margin-bottom:8px}
+.card{flex:1;background:#141c26;border-radius:8px;padding:7px;font-size:12px}
 .card.a{border:1px solid #2ecc71}
 .card.b{border:1px solid #3498db}
-.card .title{font-weight:700;margin-bottom:6px}
+.card .title{font-weight:700;margin-bottom:3px}
 .card .row{display:flex;justify-content:space-between;color:#cbd5e0}
-.diffRow{display:flex;gap:10px;margin-bottom:14px}
-.diffCard{flex:1;background:#141c26;border-radius:10px;padding:10px;text-align:center}
-.diffCard .label{font-size:12px;color:#9fb0c0}
-.diffCard .val{font-size:20px;font-weight:700}
-#deltaE{text-align:center;margin-bottom:14px}
-#deltaE .label{font-size:13px;color:#9fb0c0}
-#deltaE .val{font-size:48px;font-weight:800;line-height:1.1}
-#thresholdRow{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:14px;font-size:13px;color:#9fb0c0}
-#thresholdRow input{width:70px;font-size:15px;padding:6px;border-radius:6px;border:1px solid #3a4a5a;background:#0b0f14;color:#fff}
-#pf{text-align:center;font-size:32px;font-weight:800;padding:14px;border-radius:10px;margin-bottom:14px}
+.diffRow{display:flex;gap:8px;margin-bottom:8px}
+.diffCard{flex:1;background:#141c26;border-radius:8px;padding:7px;text-align:center}
+.diffCard .label{font-size:11px;color:#9fb0c0}
+.diffCard .val{font-size:17px;font-weight:700}
+#deltaE{text-align:center;margin-bottom:6px}
+#deltaE .label{font-size:12px;color:#9fb0c0}
+#deltaE .val{font-size:32px;font-weight:800;line-height:1.1}
+#thresholdRow{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:8px;font-size:12px;color:#9fb0c0}
+#thresholdRow input{width:60px;font-size:14px;padding:4px;border-radius:6px;border:1px solid #3a4a5a;background:#0b0f14;color:#fff}
+#pf{text-align:center;font-size:20px;font-weight:800;padding:9px;border-radius:8px;margin-bottom:8px}
 #pf.pass{background:#153d25;color:#2ecc71}
 #pf.fail{background:#3d1515;color:#e74c3c}
 #pf.check{background:#3d3515;color:#f1c40f}
 #pf.na{background:#141c26;color:#9fb0c0}
-.warn{display:none;color:#f1c40f;font-size:11px;font-weight:700;margin-top:6px}
-#verdict{text-align:center;font-size:26px;font-weight:800;padding:14px;border-radius:10px;margin-bottom:14px}
+.warn{display:none;color:#f1c40f;font-size:10px;font-weight:700;margin-top:4px}
+#verdict{text-align:center;font-size:18px;font-weight:800;padding:9px;border-radius:8px;margin-bottom:8px}
 #verdict.egg{background:#3d2a15;color:#f39c12}
 #verdict.blue{background:#15293d;color:#5dade2}
 #verdict.same{background:#153d25;color:#2ecc71}
 #verdict.check{background:#3d3515;color:#f1c40f}
 #verdict.na{background:#141c26;color:#9fb0c0}
-#ybLimitRow{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:14px;font-size:13px;color:#9fb0c0}
-#ybLimitRow input{width:70px;font-size:15px;padding:6px;border-radius:6px;border:1px solid #3a4a5a;background:#0b0f14;color:#fff}
-#freezeBtn{display:block;width:100%;font-size:15px;font-weight:700;padding:12px;border:1px solid #3a4a5a;background:#141c26;color:#fff;border-radius:8px;margin-bottom:14px}
-#flashBtn{display:none;width:100%;font-size:15px;font-weight:700;padding:12px;border:1px solid #3a4a5a;background:#141c26;color:#fff;border-radius:8px;margin-bottom:14px}
-#note{font-size:12px;color:#9fb0c0;text-align:center;padding:0 10px 20px}
+#ybLimitRow{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:8px;font-size:12px;color:#9fb0c0}
+#ybLimitRow input{width:60px;font-size:14px;padding:4px;border-radius:6px;border:1px solid #3a4a5a;background:#0b0f14;color:#fff}
+#freezeBtn{display:block;width:100%;font-size:14px;font-weight:700;padding:9px;border:1px solid #3a4a5a;background:#141c26;color:#fff;border-radius:8px;margin-bottom:8px}
+#flashBtn{display:none;width:100%;font-size:14px;font-weight:700;padding:9px;border:1px solid #3a4a5a;background:#141c26;color:#fff;border-radius:8px;margin-bottom:8px}
+#note{font-size:11px;color:#9fb0c0;text-align:center;padding:0 10px 12px}
 </style></head><body>
 <header>White Color Check</header>
 <button type="button" id="startBtn">Start camera</button>
@@ -304,7 +304,7 @@ header{padding:calc(10px + env(safe-area-inset-top)) 16px 10px;font-weight:700;f
     $("unevenB").style.display = unevenB ? "block" : "none";
     const threshold = parseFloat($("threshold").value) || 0;
     const pf = $("pf");
-    if (overA || overB) { pf.textContent = "CHECK"; pf.className = "check"; }
+    if (overA || overB || unevenA || unevenB) { pf.textContent = "CHECK"; pf.className = "check"; }
     else if (deltaE <= threshold) { pf.textContent = "PASS"; pf.className = "pass"; }
     else { pf.textContent = "FAIL"; pf.className = "fail"; }
 
