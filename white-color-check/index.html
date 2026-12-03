@@ -5,7 +5,6 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{font-family:-apple-system,Segoe UI,Arial,sans-serif;margin:0;background:#0b0f14;color:#fff}
 header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;font-size:16px;background:#141c26}
-#buildInfo{padding:4px 16px;font-size:11px;color:#5b6b7c;background:#0b0f14}
 #startBtn{display:block;margin:10px;font-size:15px;font-weight:700;padding:11px;border:none;border-radius:8px;background:#1e5a96;color:#fff;width:calc(100% - 20px)}
 #videoWrap{position:relative;width:100%;background:#000;overflow:hidden;touch-action:none}
 #video{width:100%;display:block}
@@ -35,7 +34,9 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
 #deltaE .val{font-size:32px;font-weight:800;line-height:1.1}
 #thresholdRow{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:8px;font-size:12px;color:#9fb0c0}
 #thresholdRow input{width:60px;font-size:14px;padding:4px;border-radius:6px;border:1px solid #3a4a5a;background:#0b0f14;color:#fff}
-#pf{text-align:center;font-size:20px;font-weight:800;padding:9px;border-radius:8px;margin-bottom:8px}
+#pf{text-align:center;font-size:30px;font-weight:800;padding:14px;border-radius:8px;margin-bottom:8px}
+#compareDetails{margin-top:8px;font-size:12px;color:#9fb0c0}
+#compareDetails summary{cursor:pointer;font-weight:700;color:#cbd5e0;margin-bottom:8px}
 #pf.pass{background:#153d25;color:#2ecc71}
 #pf.fail{background:#3d1515;color:#e74c3c}
 #pf.check{background:#3d3515;color:#f1c40f}
@@ -74,7 +75,6 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
 #identifyDetails summary{cursor:pointer;font-weight:700;color:#cbd5e0}
 </style></head><body>
 <header>White Color Check</header>
-<div id="buildInfo">Build: v1</div>
 <div id="modeSwitch">
   <button type="button" id="modeCompareBtn" class="active">Compare</button>
   <button type="button" id="modeIdentifyBtn">Identify</button>
@@ -91,38 +91,45 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
   <div id="compareControls">
     <div class="sizeRow"><label>Box size</label><input type="range" id="sizeSlider" min="20" max="220" value="70"></div>
     <button type="button" id="flashBtn">Flashlight: Off</button>
-    <div id="verdict" class="na">--</div>
-    <div id="ybLimitRow">Yellow/Blue limit (&Delta;b*) <input type="number" id="ybLimit" value="3.0" step="0.1" min="0"></div>
-    <div id="refRow">
-      <button type="button" id="saveRefBtn">Save Master as Reference</button>
-      <button type="button" id="useRefBtn" style="display:none">Use Saved Reference</button>
-      <button type="button" id="goLiveBtn" style="display:none">Stop Using Reference (go live)</button>
-    </div>
-    <div id="refHint">Saving locks in Master's current reading, so you can test parts without Master in frame.</div>
-    <div class="readouts">
-      <div class="card a"><div class="title">MASTER</div>
-        <div class="row"><span>L*</span><span id="aL">--</span></div>
-        <div class="row"><span>a*</span><span id="aA">--</span></div>
-        <div class="row"><span>b*</span><span id="aB">--</span></div>
-        <div class="warn" id="warnA">TOO BRIGHT - tilt or move to softer light</div>
-        <div class="warn" id="unevenA">UNEVEN - shadow or edge in box, move it</div>
-      </div>
-      <div class="card b"><div class="title">PART</div>
-        <div class="row"><span>L*</span><span id="bL">--</span></div>
-        <div class="row"><span>a*</span><span id="bA">--</span></div>
-        <div class="row"><span>b*</span><span id="bB">--</span></div>
-        <div class="warn" id="warnB">TOO BRIGHT - tilt or move to softer light</div>
-        <div class="warn" id="unevenB">UNEVEN - shadow or edge in box, move it</div>
-      </div>
-    </div>
-    <div class="diffRow">
-      <div class="diffCard"><div class="label">&Delta;L* (Part&minus;Master)</div><div class="val" id="dL">--</div></div>
-      <div class="diffCard"><div class="label">&Delta;b* (Part&minus;Master)</div><div class="val" id="dB">--</div></div>
-    </div>
-    <div id="deltaE"><div class="label">&Delta;E00 (CIEDE2000)</div><div class="val" id="deltaEVal">--</div></div>
-    <div id="thresholdRow">Pass threshold (&Delta;E00 &le;) <input type="number" id="threshold" value="1.0" step="0.1" min="0"></div>
     <div id="pf" class="na">--</div>
+    <div class="warn" id="simpleWarnA">MASTER: TOO BRIGHT - tilt or move to softer light</div>
+    <div class="warn" id="simpleWarnA2">MASTER: UNEVEN - shadow or edge in box, move it</div>
+    <div class="warn" id="simpleWarnB">PART: TOO BRIGHT - tilt or move to softer light</div>
+    <div class="warn" id="simpleWarnB2">PART: UNEVEN - shadow or edge in box, move it</div>
     <button type="button" id="freezeBtn">Freeze</button>
+    <details id="compareDetails">
+      <summary>Show details</summary>
+      <div id="verdict" class="na">--</div>
+      <div id="ybLimitRow">Yellow/Blue limit (&Delta;b*) <input type="number" id="ybLimit" value="3.0" step="0.1" min="0"></div>
+      <div id="refRow">
+        <button type="button" id="saveRefBtn">Save Master as Reference</button>
+        <button type="button" id="useRefBtn" style="display:none">Use Saved Reference</button>
+        <button type="button" id="goLiveBtn" style="display:none">Stop Using Reference (go live)</button>
+      </div>
+      <div id="refHint">Saving locks in Master's current reading, so you can test parts without Master in frame.</div>
+      <div class="readouts">
+        <div class="card a"><div class="title">MASTER</div>
+          <div class="row"><span>L*</span><span id="aL">--</span></div>
+          <div class="row"><span>a*</span><span id="aA">--</span></div>
+          <div class="row"><span>b*</span><span id="aB">--</span></div>
+          <div class="warn" id="warnA">TOO BRIGHT - tilt or move to softer light</div>
+          <div class="warn" id="unevenA">UNEVEN - shadow or edge in box, move it</div>
+        </div>
+        <div class="card b"><div class="title">PART</div>
+          <div class="row"><span>L*</span><span id="bL">--</span></div>
+          <div class="row"><span>a*</span><span id="bA">--</span></div>
+          <div class="row"><span>b*</span><span id="bB">--</span></div>
+          <div class="warn" id="warnB">TOO BRIGHT - tilt or move to softer light</div>
+          <div class="warn" id="unevenB">UNEVEN - shadow or edge in box, move it</div>
+        </div>
+      </div>
+      <div class="diffRow">
+        <div class="diffCard"><div class="label">&Delta;L* (Part&minus;Master)</div><div class="val" id="dL">--</div></div>
+        <div class="diffCard"><div class="label">&Delta;b* (Part&minus;Master)</div><div class="val" id="dB">--</div></div>
+      </div>
+      <div id="deltaE"><div class="label">&Delta;E00 (CIEDE2000)</div><div class="val" id="deltaEVal">--</div></div>
+      <div id="thresholdRow">Pass threshold (&Delta;E00 &le;) <input type="number" id="threshold" value="1.0" step="0.1" min="0"></div>
+    </details>
     <div id="note">Put the master and the part side by side in the same shot, same light, flat area only, no shadows or edges.</div>
   </div>
   <div id="identifyControls">
@@ -389,11 +396,15 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
     $("warnB").style.display = overB ? "block" : "none";
     $("unevenA").style.display = unevenA ? "block" : "none";
     $("unevenB").style.display = unevenB ? "block" : "none";
+    $("simpleWarnA").style.display = overA ? "block" : "none";
+    $("simpleWarnA2").style.display = unevenA ? "block" : "none";
+    $("simpleWarnB").style.display = overB ? "block" : "none";
+    $("simpleWarnB2").style.display = unevenB ? "block" : "none";
     const threshold = parseFloat($("threshold").value) || 0;
     const pf = $("pf");
     if (overA || overB || unevenA || unevenB) { pf.textContent = "CHECK"; pf.className = "check"; }
-    else if (deltaE <= threshold) { pf.textContent = "PASS"; pf.className = "pass"; }
-    else { pf.textContent = "FAIL"; pf.className = "fail"; }
+    else if (deltaE <= threshold) { pf.textContent = "SAME"; pf.className = "pass"; }
+    else { pf.textContent = "DIFFERENT"; pf.className = "fail"; }
 
     const ybLimit = parseFloat($("ybLimit").value) || 0;
     const verdict = $("verdict");
