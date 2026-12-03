@@ -49,11 +49,36 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
 #ybLimitRow{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:8px;font-size:12px;color:#9fb0c0}
 #ybLimitRow input{width:60px;font-size:14px;padding:4px;border-radius:6px;border:1px solid #3a4a5a;background:#0b0f14;color:#fff}
 #freezeBtn{display:block;width:100%;font-size:14px;font-weight:700;padding:9px;border:1px solid #3a4a5a;background:#141c26;color:#fff;border-radius:8px;margin-bottom:8px}
+#refRow{display:flex;gap:8px;margin-bottom:4px}
+#refRow button{flex:1;font-size:12px;font-weight:700;padding:8px 4px;border:1px solid #3a4a5a;background:#141c26;color:#fff;border-radius:8px}
+#refHint{font-size:10px;color:#9fb0c0;text-align:center;margin-bottom:8px}
 #flashBtn{display:none;width:100%;font-size:14px;font-weight:700;padding:9px;border:1px solid #3a4a5a;background:#141c26;color:#fff;border-radius:8px;margin-bottom:8px}
 #note{font-size:11px;color:#9fb0c0;text-align:center;padding:0 10px 12px}
+#modeSwitch{display:flex;gap:8px;padding:10px 16px 0}
+#modeSwitch button{flex:1;font-size:14px;font-weight:700;padding:9px;border:1px solid #3a4a5a;background:#141c26;color:#9fb0c0;border-radius:8px}
+#modeSwitch button.active{background:#1e5a96;color:#fff;border-color:#1e5a96}
+#identifyGuide{display:none;padding:10px 16px 0;font-size:13px;color:#cbd5e0;background:#0b0f14;line-height:1.5}
+#identifyControls{display:none}
+#identifyResult{text-align:center;font-size:20px;font-weight:800;padding:12px;border-radius:8px;margin-bottom:8px}
+#identifyResult.egg{background:#3d2a15;color:#f39c12}
+#identifyResult.blue{background:#15293d;color:#5dade2}
+#identifyResult.same{background:#153d25;color:#2ecc71}
+#identifyResult.check{background:#3d3515;color:#f1c40f}
+#identifyResult.na{background:#141c26;color:#9fb0c0}
+#identifySaveRow{display:flex;gap:8px;margin-top:4px}
+.identifySaveCol{flex:1;text-align:center}
+.identifySaveCol button{width:100%;font-size:12px;font-weight:700;padding:9px 4px;border:1px solid #3a4a5a;background:#141c26;color:#fff;border-radius:8px}
+.savedTime{font-size:10px;color:#9fb0c0;margin-top:4px}
+#identifyDetails{margin-top:12px;font-size:12px;color:#9fb0c0}
+#identifyDetails summary{cursor:pointer;font-weight:700;color:#cbd5e0}
 </style></head><body>
 <header>White Color Check</header>
+<div id="modeSwitch">
+  <button type="button" id="modeCompareBtn" class="active">Compare</button>
+  <button type="button" id="modeIdentifyBtn">Identify</button>
+</div>
 <button type="button" id="startBtn">Start camera</button>
+<div id="identifyGuide">1. Put the piece next to white paper, touching.<br>2. PAPER box on paper, PART box on the piece.<br>3. Hold still and read the answer.</div>
 <div id="videoWrap">
   <video id="video" playsinline muted></video>
   <canvas id="hidden" style="display:none"></canvas>
@@ -61,35 +86,68 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
   <div class="box boxB" id="boxB"><span class="lbl">PART</span></div>
 </div>
 <div id="controls">
-  <div class="sizeRow"><label>Box size</label><input type="range" id="sizeSlider" min="20" max="220" value="70"></div>
-  <button type="button" id="flashBtn">Flashlight: Off</button>
-  <div id="verdict" class="na">--</div>
-  <div id="ybLimitRow">Yellow/Blue limit (&Delta;b*) <input type="number" id="ybLimit" value="3.0" step="0.1" min="0"></div>
-  <div class="readouts">
-    <div class="card a"><div class="title">MASTER</div>
-      <div class="row"><span>L*</span><span id="aL">--</span></div>
-      <div class="row"><span>a*</span><span id="aA">--</span></div>
-      <div class="row"><span>b*</span><span id="aB">--</span></div>
-      <div class="warn" id="warnA">TOO BRIGHT - tilt or move to softer light</div>
-      <div class="warn" id="unevenA">UNEVEN - shadow or edge in box, move it</div>
+  <div id="compareControls">
+    <div class="sizeRow"><label>Box size</label><input type="range" id="sizeSlider" min="20" max="220" value="70"></div>
+    <button type="button" id="flashBtn">Flashlight: Off</button>
+    <div id="verdict" class="na">--</div>
+    <div id="ybLimitRow">Yellow/Blue limit (&Delta;b*) <input type="number" id="ybLimit" value="3.0" step="0.1" min="0"></div>
+    <div id="refRow">
+      <button type="button" id="saveRefBtn">Save Master as Reference</button>
+      <button type="button" id="useRefBtn" style="display:none">Use Saved Reference</button>
+      <button type="button" id="goLiveBtn" style="display:none">Stop Using Reference (go live)</button>
     </div>
-    <div class="card b"><div class="title">PART</div>
-      <div class="row"><span>L*</span><span id="bL">--</span></div>
-      <div class="row"><span>a*</span><span id="bA">--</span></div>
-      <div class="row"><span>b*</span><span id="bB">--</span></div>
-      <div class="warn" id="warnB">TOO BRIGHT - tilt or move to softer light</div>
-      <div class="warn" id="unevenB">UNEVEN - shadow or edge in box, move it</div>
+    <div id="refHint">Saving locks in Master's current reading, so you can test parts without Master in frame.</div>
+    <div class="readouts">
+      <div class="card a"><div class="title">MASTER</div>
+        <div class="row"><span>L*</span><span id="aL">--</span></div>
+        <div class="row"><span>a*</span><span id="aA">--</span></div>
+        <div class="row"><span>b*</span><span id="aB">--</span></div>
+        <div class="warn" id="warnA">TOO BRIGHT - tilt or move to softer light</div>
+        <div class="warn" id="unevenA">UNEVEN - shadow or edge in box, move it</div>
+      </div>
+      <div class="card b"><div class="title">PART</div>
+        <div class="row"><span>L*</span><span id="bL">--</span></div>
+        <div class="row"><span>a*</span><span id="bA">--</span></div>
+        <div class="row"><span>b*</span><span id="bB">--</span></div>
+        <div class="warn" id="warnB">TOO BRIGHT - tilt or move to softer light</div>
+        <div class="warn" id="unevenB">UNEVEN - shadow or edge in box, move it</div>
+      </div>
     </div>
+    <div class="diffRow">
+      <div class="diffCard"><div class="label">&Delta;L* (Part&minus;Master)</div><div class="val" id="dL">--</div></div>
+      <div class="diffCard"><div class="label">&Delta;b* (Part&minus;Master)</div><div class="val" id="dB">--</div></div>
+    </div>
+    <div id="deltaE"><div class="label">&Delta;E00 (CIEDE2000)</div><div class="val" id="deltaEVal">--</div></div>
+    <div id="thresholdRow">Pass threshold (&Delta;E00 &le;) <input type="number" id="threshold" value="1.0" step="0.1" min="0"></div>
+    <div id="pf" class="na">--</div>
+    <button type="button" id="freezeBtn">Freeze</button>
+    <div id="note">Put the master and the part side by side in the same shot, same light, flat area only, no shadows or edges.</div>
   </div>
-  <div class="diffRow">
-    <div class="diffCard"><div class="label">&Delta;L* (Part&minus;Master)</div><div class="val" id="dL">--</div></div>
-    <div class="diffCard"><div class="label">&Delta;b* (Part&minus;Master)</div><div class="val" id="dB">--</div></div>
+  <div id="identifyControls">
+    <div id="identifyResult" class="na">--</div>
+    <div class="warn" id="identifyWarnA">PAPER: TOO BRIGHT - tilt or move to softer light</div>
+    <div class="warn" id="identifyWarnA2">PAPER: UNEVEN - shadow or edge in box, move it</div>
+    <div class="warn" id="identifyWarnB">PART: TOO BRIGHT - tilt or move to softer light</div>
+    <div class="warn" id="identifyWarnB2">PART: UNEVEN - shadow or edge in box, move it</div>
+    <div id="identifySaveRow">
+      <div class="identifySaveCol">
+        <button type="button" id="saveBluishBtn">Save as BLUISH WHITE</button>
+        <div class="savedTime" id="bluishSavedTime">Not saved yet</div>
+      </div>
+      <div class="identifySaveCol">
+        <button type="button" id="saveOffBtn">Save as OFF WHITE</button>
+        <div class="savedTime" id="offSavedTime">Not saved yet</div>
+      </div>
+    </div>
+    <details id="identifyDetails">
+      <summary>Show details</summary>
+      <div class="diffRow" style="margin-top:8px">
+        <div class="diffCard"><div class="label">&Delta;L* (Part&minus;Paper)</div><div class="val" id="idL">--</div></div>
+        <div class="diffCard"><div class="label">&Delta;a* (Part&minus;Paper)</div><div class="val" id="idA">--</div></div>
+        <div class="diffCard"><div class="label">&Delta;b* (Part&minus;Paper)</div><div class="val" id="idB">--</div></div>
+      </div>
+    </details>
   </div>
-  <div id="deltaE"><div class="label">&Delta;E00 (CIEDE2000)</div><div class="val" id="deltaEVal">--</div></div>
-  <div id="thresholdRow">Pass threshold (&Delta;E00 &le;) <input type="number" id="threshold" value="1.0" step="0.1" min="0"></div>
-  <div id="pf" class="na">--</div>
-  <button type="button" id="freezeBtn">Freeze</button>
-  <div id="note">Put the master and the part side by side in the same shot, same light, flat area only, no shadows or edges.</div>
 </div>
 
 <script>
@@ -100,6 +158,9 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
   // Standard deviation of per-pixel luminance inside a box, above which it's
   // flagged as covering a shadow/edge rather than a flat area. Tweak here.
   const UNEVEN_STDDEV_LIMIT = 15;
+  // Identify mode: if the two candidate distances are within this fraction
+  // of each other, it's treated as too close to call. Tweak here.
+  const CLOSE_CALL_RATIO = 0.3;
 
   // =====================================================================
   // Color math: sRGB -> linear RGB -> XYZ (D65) -> CIELAB, plus CIEDE2000.
@@ -251,6 +312,30 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
   let frozen = false;
   let rafId = null;
 
+  // Reference mode: a saved Master reading (Lab only) that can stand in for
+  // a live MASTER box, since ambient light makes a comparison only valid if
+  // re-saved whenever the lighting/location changes.
+  const REF_STORAGE_KEY = "wccReference";
+  let masterSource = "live"; // "live" | "reference"
+  let savedReference = null;
+  try {
+    const raw = localStorage.getItem(REF_STORAGE_KEY);
+    if (raw) savedReference = JSON.parse(raw);
+  } catch (e) { savedReference = null; }
+  let lastLabA = null, lastOverA = false, lastUnevenA = false;
+
+  // Identify mode: two saved known-white "fingerprints", each a Part-minus-
+  // Paper (dL, da, db) delta, classified against a live Part-minus-Paper
+  // reading by plain distance.
+  let appMode = "compare"; // "compare" | "identify"
+  const BLUISH_KEY = "wccIdentifyBluish", OFFWHITE_KEY = "wccIdentifyOffWhite";
+  function loadIdentifyColor(key) {
+    try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  let savedBluish = loadIdentifyColor(BLUISH_KEY);
+  let savedOffWhite = loadIdentifyColor(OFFWHITE_KEY);
+  let lastIdentifyDelta = null;
+
   function avgRgbInBox(el) {
     const wrapRect = videoWrap.getBoundingClientRect();
     const elRect = el.getBoundingClientRect();
@@ -316,6 +401,40 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
     else { verdict.textContent = "SAME WHITE"; verdict.className = "same"; }
   }
 
+  function euclideanDelta(d1, d2) {
+    const dl = d1.dL - d2.dL, da = d1.da - d2.da, db = d1.db - d2.db;
+    return Math.sqrt(dl * dl + da * da + db * db);
+  }
+
+  function renderIdentify(labA, labB, overA, overB, unevenA, unevenB) {
+    const delta = { dL: labB.L - labA.L, da: labB.a - labA.a, db: labB.b - labA.b };
+    lastIdentifyDelta = delta;
+    $("idL").textContent = fmt1(delta.dL);
+    $("idA").textContent = fmt1(delta.da);
+    $("idB").textContent = fmt1(delta.db);
+
+    $("identifyWarnA").style.display = overA ? "block" : "none";
+    $("identifyWarnA2").style.display = unevenA ? "block" : "none";
+    $("identifyWarnB").style.display = overB ? "block" : "none";
+    $("identifyWarnB2").style.display = unevenB ? "block" : "none";
+
+    const result = $("identifyResult");
+    if (overA || overB || unevenA || unevenB) {
+      result.textContent = "CAN'T TELL: fix lighting or shadow first";
+      result.className = "check";
+    } else if (!savedBluish || !savedOffWhite) {
+      result.textContent = "CAN'T TELL: save both colors first";
+      result.className = "na";
+    } else {
+      const distBluish = euclideanDelta(delta, savedBluish);
+      const distOff = euclideanDelta(delta, savedOffWhite);
+      const closeCall = Math.abs(distBluish - distOff) <= CLOSE_CALL_RATIO * Math.max(distBluish, distOff, 1e-9);
+      if (closeCall) { result.textContent = "CAN'T TELL: it's between the two"; result.className = "same"; }
+      else if (distBluish < distOff) { result.textContent = "BLUISH WHITE"; result.className = "blue"; }
+      else { result.textContent = "OFF WHITE"; result.className = "egg"; }
+    }
+  }
+
   function tick() {
     rafId = requestAnimationFrame(tick);
     if (frozen) return;
@@ -323,18 +442,102 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
     hidden.width = video.videoWidth;
     hidden.height = video.videoHeight;
     ctx.drawImage(video, 0, 0, hidden.width, hidden.height);
-    const sampleA = avgRgbInBox(boxA), sampleB = avgRgbInBox(boxB);
-    pushHistory(histA, sampleA);
+
+    if (appMode === "identify") {
+      const sampleA = avgRgbInBox(boxA), sampleB = avgRgbInBox(boxB);
+      pushHistory(histA, sampleA);
+      pushHistory(histB, sampleB);
+      const rgbA = smoothedRgb(histA), rgbB = smoothedRgb(histB);
+      const labA = rgbToLab(rgbA.r, rgbA.g, rgbA.b);
+      const labB = rgbToLab(rgbB.r, rgbB.g, rgbB.b);
+      renderIdentify(labA, labB, isOverbright(rgbA), isOverbright(rgbB), isUneven(sampleA), isUneven(sampleB));
+      return;
+    }
+
+    let labA, overA, unevenA;
+    if (masterSource === "reference" && savedReference) {
+      labA = { L: savedReference.L, a: savedReference.a, b: savedReference.b };
+      overA = false; unevenA = false;
+    } else {
+      const sampleA = avgRgbInBox(boxA);
+      pushHistory(histA, sampleA);
+      const rgbA = smoothedRgb(histA);
+      labA = rgbToLab(rgbA.r, rgbA.g, rgbA.b);
+      overA = isOverbright(rgbA);
+      unevenA = isUneven(sampleA);
+      lastLabA = labA; lastOverA = overA; lastUnevenA = unevenA;
+    }
+
+    const sampleB = avgRgbInBox(boxB);
     pushHistory(histB, sampleB);
-    const rgbA = smoothedRgb(histA), rgbB = smoothedRgb(histB);
-    const labA = rgbToLab(rgbA.r, rgbA.g, rgbA.b);
+    const rgbB = smoothedRgb(histB);
     const labB = rgbToLab(rgbB.r, rgbB.g, rgbB.b);
-    renderNumbers(labA, labB, deltaE00(labA, labB), isOverbright(rgbA), isOverbright(rgbB), isUneven(sampleA), isUneven(sampleB));
+    renderNumbers(labA, labB, deltaE00(labA, labB), overA, isOverbright(rgbB), unevenA, isUneven(sampleB));
   }
 
   $("freezeBtn").onclick = () => {
     frozen = !frozen;
     $("freezeBtn").textContent = frozen ? "Unfreeze" : "Freeze";
+  };
+
+  function setAppMode(newMode) {
+    appMode = newMode;
+    $("modeCompareBtn").classList.toggle("active", appMode === "compare");
+    $("modeIdentifyBtn").classList.toggle("active", appMode === "identify");
+    $("identifyGuide").style.display = appMode === "identify" ? "block" : "none";
+    $("compareControls").style.display = appMode === "compare" ? "block" : "none";
+    $("identifyControls").style.display = appMode === "identify" ? "block" : "none";
+    document.querySelector("#boxA .lbl").textContent = appMode === "identify" ? "PAPER" : "MASTER";
+    renderIdentifySaveButtons();
+  }
+  $("modeCompareBtn").onclick = () => setAppMode("compare");
+  $("modeIdentifyBtn").onclick = () => setAppMode("identify");
+
+  function renderIdentifySaveButtons() {
+    $("bluishSavedTime").textContent = savedBluish ? ("Saved " + fmtSavedTime(savedBluish.savedAt)) : "Not saved yet";
+    $("offSavedTime").textContent = savedOffWhite ? ("Saved " + fmtSavedTime(savedOffWhite.savedAt)) : "Not saved yet";
+  }
+  function saveIdentifyColor(key, label, getCurrent, setCurrent) {
+    if (!lastIdentifyDelta) { alert("No reading yet - point the camera at PAPER and PART first."); return; }
+    if (getCurrent() && !confirm("Replace saved color?")) return;
+    const payload = { dL: lastIdentifyDelta.dL, da: lastIdentifyDelta.da, db: lastIdentifyDelta.db, savedAt: new Date().toISOString() };
+    try { localStorage.setItem(key, JSON.stringify(payload)); } catch (e) { /* storage unavailable - still usable this session */ }
+    setCurrent(payload);
+    renderIdentifySaveButtons();
+  }
+  $("saveBluishBtn").onclick = () => saveIdentifyColor(BLUISH_KEY, "BLUISH WHITE", () => savedBluish, v => { savedBluish = v; });
+  $("saveOffBtn").onclick = () => saveIdentifyColor(OFFWHITE_KEY, "OFF WHITE", () => savedOffWhite, v => { savedOffWhite = v; });
+
+  function fmtSavedTime(iso) {
+    try { return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+    catch (e) { return ""; }
+  }
+  function renderRefControls() {
+    const inRef = masterSource === "reference";
+    $("saveRefBtn").style.display = inRef ? "none" : "block";
+    $("goLiveBtn").style.display = inRef ? "block" : "none";
+    $("useRefBtn").style.display = (!inRef && savedReference) ? "block" : "none";
+    if (savedReference) $("useRefBtn").textContent = "Use Saved Reference (" + fmtSavedTime(savedReference.savedAt) + ")";
+    boxA.style.display = inRef ? "none" : "block";
+  }
+  $("saveRefBtn").onclick = () => {
+    if (!lastLabA) { alert("No Master reading yet - point the camera at it first."); return; }
+    if (lastOverA) { alert("Can't save - Master box is TOO BRIGHT right now."); return; }
+    if (lastUnevenA) { alert("Can't save - Master box is UNEVEN right now."); return; }
+    savedReference = { L: lastLabA.L, a: lastLabA.a, b: lastLabA.b, savedAt: new Date().toISOString() };
+    try { localStorage.setItem(REF_STORAGE_KEY, JSON.stringify(savedReference)); } catch (e) { /* storage unavailable - still usable this session */ }
+    masterSource = "reference";
+    renderRefControls();
+  };
+  $("useRefBtn").onclick = () => {
+    if (!savedReference) return;
+    masterSource = "reference";
+    renderRefControls();
+  };
+  $("goLiveBtn").onclick = () => {
+    masterSource = "live";
+    histA = [];
+    renderRefControls();
   };
 
   let videoTrack = null, torchOn = false;
@@ -359,6 +562,8 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
       placeBox(boxA, videoWrap.clientWidth * 0.15, videoWrap.clientHeight * 0.4);
       placeBox(boxB, videoWrap.clientWidth * 0.6, videoWrap.clientHeight * 0.4);
       applySize();
+      renderRefControls();
+      renderIdentifySaveButtons();
       if (!rafId) rafId = requestAnimationFrame(tick);
 
       videoTrack = stream.getVideoTracks()[0];
