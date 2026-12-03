@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>White Color Check</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,Segoe UI,Arial,sans-serif;margin:0;background:#0b0f14;color:#fff}
+header{padding:calc(10px + env(safe-area-inset-top)) 16px 10px;font-weight:700;font-size:18px;background:#141c26}
+#startBtn{display:block;margin:16px;font-size:16px;font-weight:700;padding:14px;border:none;border-radius:8px;background:#1e5a96;color:#fff;width:calc(100% - 32px)}
+#videoWrap{position:relative;width:100%;background:#000;overflow:hidden;touch-action:none}
+#video{width:100%;display:block}
+.box{position:absolute;border:3px solid;touch-action:none;user-select:none;-webkit-user-select:none}
+.boxA{border-color:#2ecc71}
+.boxB{border-color:#3498db}
+.box .lbl{position:absolute;top:-22px;left:-3px;font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;white-space:nowrap}
+.boxA .lbl{background:#2ecc71;color:#06250f}
+.boxB .lbl{background:#3498db;color:#04121c}
+#controls{padding:14px 16px;display:none}
+#controls.show{display:block}
+.sizeRow{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.sizeRow label{font-size:13px;color:#9fb0c0;white-space:nowrap}
+.sizeRow input[type=range]{flex:1}
+.readouts{display:flex;gap:10px;margin-bottom:14px}
+.card{flex:1;background:#141c26;border-radius:10px;padding:10px;font-size:13px}
+.card.a{border:1px solid #2ecc71}
+.card.b{border:1px solid #3498db}
+.card .title{font-weight:700;margin-bottom:6px}
+.card .row{display:flex;justify-content:space-between;color:#cbd5e0}
+.diffRow{display:flex;gap:10px;margin-bottom:14px}
+.diffCard{flex:1;background:#141c26;border-radius:10px;padding:10px;text-align:center}
+.diffCard .label{font-size:12px;color:#9fb0c0}
+.diffCard .val{font-size:20px;font-weight:700}
+#deltaE{text-align:center;margin-bottom:14px}
+#deltaE .label{font-size:13px;color:#9fb0c0}
+#deltaE .val{font-size:48px;font-weight:800;line-height:1.1}
+#thresholdRow{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:14px;font-size:13px;color:#9fb0c0}
+#thresholdRow input{width:70px;font-size:15px;padding:6px;border-radius:6px;border:1px solid #3a4a5a;background:#0b0f14;color:#fff}
+#pf{text-align:center;font-size:32px;font-weight:800;padding:14px;border-radius:10px;margin-bottom:14px}
+#pf.pass{background:#153d25;color:#2ecc71}
+#pf.fail{background:#3d1515;color:#e74c3c}
+#pf.check{background:#3d3515;color:#f1c40f}
+#pf.na{background:#141c26;color:#9fb0c0}
+.warn{display:none;color:#f1c40f;font-size:11px;font-weight:700;margin-top:6px}
+#freezeBtn{display:block;width:100%;font-size:15px;font-weight:700;padding:12px;border:1px solid #3a4a5a;background:#141c26;color:#fff;border-radius:8px;margin-bottom:14px}
+#note{font-size:12px;color:#9fb0c0;text-align:center;padding:0 10px 20px}
+</style></head><body>
+<header>White Color Check</header>
+<button type="button" id="startBtn">Start camera</button>
+<div id="videoWrap">
+  <video id="video" playsinline muted></video>
+  <canvas id="hidden" style="display:none"></canvas>
+  <div class="box boxA" id="boxA"><span class="lbl">MASTER</span></div>
+  <div class="box boxB" id="boxB"><span class="lbl">PART</span></div>
+</div>
+<div id="controls">
+  <div class="sizeRow"><label>Box size</label><input type="range" id="sizeSlider" min="20" max="220" value="70"></div>
+  <div class="readouts">
+    <div class="card a"><div class="title">MASTER</div>
+      <div class="row"><span>L*</span><span id="aL">--</span></div>
+      <div class="row"><span>a*</span><span id="aA">--</span></div>
+      <div class="row"><span>b*</span><span id="aB">--</span></div>
+      <div class="warn" id="warnA">TOO BRIGHT - tilt or move to softer light</div>
+    </div>
+    <div class="card b"><div class="title">PART</div>
+      <div class="row"><span>L*</span><span id="bL">--</span></div>
+      <div class="row"><span>a*</span><span id="bA">--</span></div>
+      <div class="row"><span>b*</span><span id="bB">--</span></div>
+      <div class="warn" id="warnB">TOO BRIGHT - tilt or move to softer light</div>
+    </div>
+  </div>
+  <div class="diffRow">
+    <div class="diffCard"><div class="label">&Delta;L*</div><div class="val" id="dL">--</div></div>
+    <div class="diffCard"><div class="label">&Delta;b*</div><div class="val" id="dB">--</div></div>
+  </div>
+  <div id="deltaE"><div class="label">&Delta;E00 (CIEDE2000)</div><div class="val" id="deltaEVal">--</div></div>
+  <div id="thresholdRow">Pass threshold (&Delta;E00 &le;) <input type="number" id="threshold" value="1.0" step="0.1" min="0"></div>
+  <div id="pf" class="na">--</div>
+  <button type="button" id="freezeBtn">Freeze</button>
+  <div id="note">Put the master and the part side by side in the same shot, same light, flat area only, no shadows or edges.</div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+
+  // =====================================================================
+  // Color math: sRGB -> linear RGB -> XYZ (D65) -> CIELAB, plus CIEDE2000.
+  // =====================================================================
+  function srgbToLinear(c) {
+    c = c / 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  }
+  function rgbToXyz(r, g, b) {
+    const R = srgbToLinear(r), G = srgbToLinear(g), B = srgbToLinear(b);
+    return {
+      x: (R * 0.4124564 + G * 0.3575761 + B * 0.1804375) * 100,
+      y: (R * 0.2126729 + G * 0.7151522 + B * 0.0721750) * 100,
+      z: (R * 0.0193339 + G * 0.1191920 + B * 0.9503041) * 100,
+    };
+  }
+  const D65 = { x: 95.047, y: 100.0, z: 108.883 };
+  function xyzToLab(x, y, z) {
+    const f = t => t > Math.pow(6 / 29, 3) ? Math.cbrt(t) : t / (3 * Math.pow(6 / 29, 2)) + 4 / 29;
+    const fx = f(x / D65.x), fy = f(y / D65.y), fz = f(z / D65.z);
+    return { L: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
+  }
+  function rgbToLab(r, g, b) {
+    const xyz = rgbToXyz(r, g, b);
+    return xyzToLab(xyz.x, xyz.y, xyz.z);
+  }
+
+  function deg2rad(d) { return d * Math.PI / 180; }
+  function rad2deg(r) { return r * 180 / Math.PI; }
+
+  // Standard CIEDE2000 (Sharma, Wu, Dalal 2005), kL=kC=kH=1.
+  function deltaE00(lab1, lab2) {
+    const { L: L1, a: a1, b: b1 } = lab1;
+    const { L: L2, a: a2, b: b2 } = lab2;
+    const C1 = Math.sqrt(a1 * a1 + b1 * b1), C2 = Math.sqrt(a2 * a2 + b2 * b2);
+    const Cbar = (C1 + C2) / 2;
+    const Cbar7 = Math.pow(Cbar, 7);
+    const G = 0.5 * (1 - Math.sqrt(Cbar7 / (Cbar7 + Math.pow(25, 7))));
+    const a1p = (1 + G) * a1, a2p = (1 + G) * a2;
+    const C1p = Math.sqrt(a1p * a1p + b1 * b1), C2p = Math.sqrt(a2p * a2p + b2 * b2);
+    const h1p = (a1p === 0 && b1 === 0) ? 0 : (rad2deg(Math.atan2(b1, a1p)) + 360) % 360;
+    const h2p = (a2p === 0 && b2 === 0) ? 0 : (rad2deg(Math.atan2(b2, a2p)) + 360) % 360;
+
+    const dLp = L2 - L1;
+    const dCp = C2p - C1p;
+    let dhp;
+    if (C1p * C2p === 0) dhp = 0;
+    else {
+      const diff = h2p - h1p;
+      if (Math.abs(diff) <= 180) dhp = diff;
+      else if (diff > 180) dhp = diff - 360;
+      else dhp = diff + 360;
+    }
+    const dHp = 2 * Math.sqrt(C1p * C2p) * Math.sin(deg2rad(dhp / 2));
+
+    const Lbarp = (L1 + L2) / 2;
+    const Cbarp = (C1p + C2p) / 2;
+    let hbarp;
+    if (C1p * C2p === 0) hbarp = h1p + h2p;
+    else if (Math.abs(h1p - h2p) <= 180) hbarp = (h1p + h2p) / 2;
+    else if (h1p + h2p < 360) hbarp = (h1p + h2p + 360) / 2;
+    else hbarp = (h1p + h2p - 360) / 2;
+
+    const T = 1 - 0.17 * Math.cos(deg2rad(hbarp - 30)) + 0.24 * Math.cos(deg2rad(2 * hbarp)) +
+      0.32 * Math.cos(deg2rad(3 * hbarp + 6)) - 0.20 * Math.cos(deg2rad(4 * hbarp - 63));
+    const dTheta = 30 * Math.exp(-Math.pow((hbarp - 275) / 25, 2));
+    const Cbarp7 = Math.pow(Cbarp, 7);
+    const Rc = 2 * Math.sqrt(Cbarp7 / (Cbarp7 + Math.pow(25, 7)));
+    const Sl = 1 + (0.015 * Math.pow(Lbarp - 50, 2)) / Math.sqrt(20 + Math.pow(Lbarp - 50, 2));
+    const Sc = 1 + 0.045 * Cbarp;
+    const Sh = 1 + 0.015 * Cbarp * T;
+    const Rt = -Math.sin(deg2rad(2 * dTheta)) * Rc;
+
+    const termL = dLp / Sl, termC = dCp / Sc, termH = dHp / Sh;
+    return Math.sqrt(termL * termL + termC * termC + termH * termH + Rt * termC * termH);
+  }
+
+  // Self-test against the standard Sharma test pair (~2.0425).
+  (function selfTest() {
+    const got = deltaE00({ L: 50, a: 2.6772, b: -79.7751 }, { L: 50, a: 0, b: -82.7485 });
+    const expected = 2.0425;
+    const ok = Math.abs(got - expected) < 0.01;
+    console.log("[White Color Check] CIEDE2000 self-test:", ok ? "PASS" : "FAIL", "got", got.toFixed(4), "expected ~" + expected);
+  })();
+
+  // =====================================================================
+  // Camera + draggable boxes
+  // =====================================================================
+  const video = $("video"), videoWrap = $("videoWrap"), hidden = $("hidden");
+  const ctx = hidden.getContext("2d", { willReadFrequently: true });
+  const boxA = $("boxA"), boxB = $("boxB");
+  let boxSize = 70;
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function placeBox(el, left, top) {
+    const maxLeft = videoWrap.clientWidth - boxSize;
+    const maxTop = videoWrap.clientHeight - boxSize;
+    el.style.left = clamp(left, 0, Math.max(0, maxLeft)) + "px";
+    el.style.top = clamp(top, 0, Math.max(0, maxTop)) + "px";
+  }
+  function applySize() {
+    boxA.style.width = boxB.style.width = boxSize + "px";
+    boxA.style.height = boxB.style.height = boxSize + "px";
+    placeBox(boxA, parseFloat(boxA.style.left) || 0, parseFloat(boxA.style.top) || 0);
+    placeBox(boxB, parseFloat(boxB.style.left) || 0, parseFloat(boxB.style.top) || 0);
+  }
+
+  function makeDraggable(el) {
+    let dragging = false, offX = 0, offY = 0;
+    el.addEventListener("touchstart", e => {
+      const t = e.touches[0];
+      const rect = el.getBoundingClientRect(), wrapRect = videoWrap.getBoundingClientRect();
+      offX = t.clientX - rect.left;
+      offY = t.clientY - rect.top;
+      dragging = true;
+      e.preventDefault();
+    }, { passive: false });
+    el.addEventListener("touchmove", e => {
+      if (!dragging) return;
+      const t = e.touches[0];
+      const wrapRect = videoWrap.getBoundingClientRect();
+      placeBox(el, t.clientX - wrapRect.left - offX, t.clientY - wrapRect.top - offY);
+      e.preventDefault();
+    }, { passive: false });
+    el.addEventListener("touchend", () => { dragging = false; });
+    // Mouse support for desktop testing.
+    el.addEventListener("mousedown", e => {
+      const rect = el.getBoundingClientRect();
+      offX = e.clientX - rect.left; offY = e.clientY - rect.top;
+      dragging = true;
+    });
+    window.addEventListener("mousemove", e => {
+      if (!dragging) return;
+      const wrapRect = videoWrap.getBoundingClientRect();
+      placeBox(el, e.clientX - wrapRect.left - offX, e.clientY - wrapRect.top - offY);
+    });
+    window.addEventListener("mouseup", () => { dragging = false; });
+  }
+  makeDraggable(boxA);
+  makeDraggable(boxB);
+
+  $("sizeSlider").oninput = e => { boxSize = parseInt(e.target.value, 10); applySize(); };
+
+  // =====================================================================
+  // Sampling: average pixels inside each box, smoothed over ~30 frames.
+  // =====================================================================
+  const HISTORY_LEN = 30;
+  let histA = [], histB = [];
+  let frozen = false;
+  let rafId = null;
+
+  function avgRgbInBox(el) {
+    const wrapRect = videoWrap.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    const scaleX = video.videoWidth / wrapRect.width;
+    const scaleY = video.videoHeight / wrapRect.height;
+    const sx = Math.round((elRect.left - wrapRect.left) * scaleX);
+    const sy = Math.round((elRect.top - wrapRect.top) * scaleY);
+    const sw = Math.max(1, Math.round(elRect.width * scaleX));
+    const sh = Math.max(1, Math.round(elRect.height * scaleY));
+    const cx = clamp(sx, 0, Math.max(0, video.videoWidth - sw));
+    const cy = clamp(sy, 0, Math.max(0, video.videoHeight - sh));
+    const data = ctx.getImageData(cx, cy, sw, sh).data;
+    let r = 0, g = 0, b = 0;
+    const n = data.length / 4;
+    for (let i = 0; i < data.length; i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2]; }
+    return { r: r / n, g: g / n, b: b / n };
+  }
+  function pushHistory(hist, sample) {
+    hist.push(sample);
+    if (hist.length > HISTORY_LEN) hist.shift();
+  }
+  function smoothedRgb(hist) {
+    const n = hist.length;
+    let r = 0, g = 0, b = 0;
+    for (const s of hist) { r += s.r; g += s.g; b += s.b; }
+    return { r: r / n, g: g / n, b: b / n };
+  }
+  function fmt1(n) { return n.toFixed(1); }
+
+  function isOverbright(rgb) { return rgb.r > 250 || rgb.g > 250 || rgb.b > 250; }
+
+  function renderNumbers(labA, labB, deltaE, overA, overB) {
+    $("aL").textContent = fmt1(labA.L); $("aA").textContent = fmt1(labA.a); $("aB").textContent = fmt1(labA.b);
+    $("bL").textContent = fmt1(labB.L); $("bA").textContent = fmt1(labB.a); $("bB").textContent = fmt1(labB.b);
+    $("dL").textContent = fmt1(labA.L - labB.L);
+    $("dB").textContent = fmt1(labA.b - labB.b);
+    $("deltaEVal").textContent = fmt1(deltaE);
+    $("warnA").style.display = overA ? "block" : "none";
+    $("warnB").style.display = overB ? "block" : "none";
+    const threshold = parseFloat($("threshold").value) || 0;
+    const pf = $("pf");
+    if (overA || overB) { pf.textContent = "CHECK"; pf.className = "check"; }
+    else if (deltaE <= threshold) { pf.textContent = "PASS"; pf.className = "pass"; }
+    else { pf.textContent = "FAIL"; pf.className = "fail"; }
+  }
+
+  function tick() {
+    rafId = requestAnimationFrame(tick);
+    if (frozen) return;
+    if (!video.videoWidth) return;
+    hidden.width = video.videoWidth;
+    hidden.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0, hidden.width, hidden.height);
+    pushHistory(histA, avgRgbInBox(boxA));
+    pushHistory(histB, avgRgbInBox(boxB));
+    const rgbA = smoothedRgb(histA), rgbB = smoothedRgb(histB);
+    const labA = rgbToLab(rgbA.r, rgbA.g, rgbA.b);
+    const labB = rgbToLab(rgbB.r, rgbB.g, rgbB.b);
+    renderNumbers(labA, labB, deltaE00(labA, labB), isOverbright(rgbA), isOverbright(rgbB));
+  }
+
+  $("freezeBtn").onclick = () => {
+    frozen = !frozen;
+    $("freezeBtn").textContent = frozen ? "Unfreeze" : "Freeze";
+  };
+
+  $("startBtn").onclick = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      video.srcObject = stream;
+      await video.play();
+      $("startBtn").style.display = "none";
+      $("controls").className = "show";
+      placeBox(boxA, videoWrap.clientWidth * 0.15, videoWrap.clientHeight * 0.4);
+      placeBox(boxB, videoWrap.clientWidth * 0.6, videoWrap.clientHeight * 0.4);
+      applySize();
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    } catch (e) {
+      alert("Could not access the camera: " + e.message);
+    }
+  };
+})();
+</script>
+</body></html>
