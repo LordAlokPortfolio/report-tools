@@ -34,7 +34,8 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
 #deltaE .val{font-size:32px;font-weight:800;line-height:1.1}
 #thresholdRow{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:8px;font-size:12px;color:#9fb0c0}
 #thresholdRow input{width:60px;font-size:14px;padding:4px;border-radius:6px;border:1px solid #3a4a5a;background:#0b0f14;color:#fff}
-#pf{text-align:center;font-size:30px;font-weight:800;padding:14px;border-radius:8px;margin-bottom:8px}
+#pf{text-align:center;font-size:30px;font-weight:800;padding:14px;border-radius:8px;margin-bottom:8px;line-height:1.3}
+#pf.check{font-size:19px}
 #compareDetails{margin-top:8px;font-size:12px;color:#9fb0c0}
 #compareDetails summary{cursor:pointer;font-weight:700;color:#cbd5e0;margin-bottom:8px}
 #pf.pass{background:#153d25;color:#2ecc71}
@@ -92,10 +93,6 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
     <div class="sizeRow"><label>Box size</label><input type="range" id="sizeSlider" min="20" max="220" value="70"></div>
     <button type="button" id="flashBtn">Flashlight: Off</button>
     <div id="pf" class="na">--</div>
-    <div class="warn" id="simpleWarnA">MASTER: TOO BRIGHT - tilt or move to softer light</div>
-    <div class="warn" id="simpleWarnA2">MASTER: UNEVEN - shadow or edge in box, move it</div>
-    <div class="warn" id="simpleWarnB">PART: TOO BRIGHT - tilt or move to softer light</div>
-    <div class="warn" id="simpleWarnB2">PART: UNEVEN - shadow or edge in box, move it</div>
     <button type="button" id="freezeBtn">Freeze</button>
     <details id="compareDetails">
       <summary>Show details</summary>
@@ -134,10 +131,6 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
   </div>
   <div id="identifyControls">
     <div id="identifyResult" class="na">--</div>
-    <div class="warn" id="identifyWarnA">PAPER: TOO BRIGHT - tilt or move to softer light</div>
-    <div class="warn" id="identifyWarnA2">PAPER: UNEVEN - shadow or edge in box, move it</div>
-    <div class="warn" id="identifyWarnB">PART: TOO BRIGHT - tilt or move to softer light</div>
-    <div class="warn" id="identifyWarnB2">PART: UNEVEN - shadow or edge in box, move it</div>
     <div id="identifySaveRow">
       <div class="identifySaveCol">
         <button type="button" id="saveBluishBtn">Save as BLUISH WHITE</button>
@@ -384,6 +377,17 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
   function isOverbright(rgb) { return rgb.r > 250 || rgb.g > 250 || rgb.b > 250; }
   function isUneven(sample) { return sample.stdDev > UNEVEN_STDDEV_LIMIT; }
 
+  // A problem always says exactly what to do about it, instead of a bare
+  // "CHECK" - never both labels + both problems at once, just the first
+  // one to fix (fixing it reveals the next, if any).
+  function qualityFixMessage(overA, unevenA, overB, unevenB, labelA, labelB) {
+    if (overA) return labelA + " TOO BRIGHT - tilt phone or move box";
+    if (unevenA) return labelA + " UNEVEN - move box to a flat spot";
+    if (overB) return labelB + " TOO BRIGHT - tilt phone or move box";
+    if (unevenB) return labelB + " UNEVEN - move box to a flat spot";
+    return null;
+  }
+
   function renderNumbers(labA, labB, deltaE, overA, overB, unevenA, unevenB) {
     $("aL").textContent = fmt1(labA.L); $("aA").textContent = fmt1(labA.a); $("aB").textContent = fmt1(labA.b);
     $("bL").textContent = fmt1(labB.L); $("bA").textContent = fmt1(labB.a); $("bB").textContent = fmt1(labB.b);
@@ -396,19 +400,17 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
     $("warnB").style.display = overB ? "block" : "none";
     $("unevenA").style.display = unevenA ? "block" : "none";
     $("unevenB").style.display = unevenB ? "block" : "none";
-    $("simpleWarnA").style.display = overA ? "block" : "none";
-    $("simpleWarnA2").style.display = unevenA ? "block" : "none";
-    $("simpleWarnB").style.display = overB ? "block" : "none";
-    $("simpleWarnB2").style.display = unevenB ? "block" : "none";
+
+    const fix = qualityFixMessage(overA, unevenA, overB, unevenB, "MASTER", "PART");
     const threshold = parseFloat($("threshold").value) || 0;
     const pf = $("pf");
-    if (overA || overB || unevenA || unevenB) { pf.textContent = "CHECK"; pf.className = "check"; }
+    if (fix) { pf.textContent = fix; pf.className = "check"; }
     else if (deltaE <= threshold) { pf.textContent = "SAME"; pf.className = "pass"; }
     else { pf.textContent = "DIFFERENT"; pf.className = "fail"; }
 
     const ybLimit = parseFloat($("ybLimit").value) || 0;
     const verdict = $("verdict");
-    if (overA || overB || unevenA || unevenB) { verdict.textContent = "CHECK"; verdict.className = "check"; }
+    if (fix) { verdict.textContent = fix; verdict.className = "check"; }
     else if (dB > ybLimit) { verdict.textContent = "EGG WHITE (more yellow)"; verdict.className = "egg"; }
     else if (dB < -ybLimit) { verdict.textContent = "BLUISH WHITE (more blue)"; verdict.className = "blue"; }
     else { verdict.textContent = "SAME WHITE"; verdict.className = "same"; }
@@ -426,14 +428,10 @@ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;font-weight:700;fon
     $("idA").textContent = fmt1(delta.da);
     $("idB").textContent = fmt1(delta.db);
 
-    $("identifyWarnA").style.display = overA ? "block" : "none";
-    $("identifyWarnA2").style.display = unevenA ? "block" : "none";
-    $("identifyWarnB").style.display = overB ? "block" : "none";
-    $("identifyWarnB2").style.display = unevenB ? "block" : "none";
-
+    const fix = qualityFixMessage(overA, unevenA, overB, unevenB, "PAPER", "PART");
     const result = $("identifyResult");
-    if (overA || overB || unevenA || unevenB) {
-      result.textContent = "CAN'T TELL: fix lighting or shadow first";
+    if (fix) {
+      result.textContent = fix;
       result.className = "check";
     } else if (!savedBluish || !savedOffWhite) {
       result.textContent = "CAN'T TELL: save both colors first";
