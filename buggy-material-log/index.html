@@ -65,7 +65,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 #reloadCatalogBtn{font-size:12px;color:#5b6b7c;text-align:center;display:block;margin-top:16px}
 </style></head><body>
 <header><span>Buggy Material Log</span><span id="src" class="badge off">NOT CONNECTED</span></header>
-<div id="buildInfo">Build: v3</div>
+<div id="buildInfo">Build: v5</div>
 <div id="toast"></div>
 <div id="auth">
   <div id="status">Loading...</div>
@@ -113,8 +113,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     </div>
     <div id="syncStatus"></div>
     <div id="groupToggle">
-      <button type="button" class="groupBtn" id="groupByBuggyBtn">By Buggy</button>
-      <button type="button" class="groupBtn" id="groupByCodeBtn">By Code</button>
+      <button type="button" class="groupBtn" id="reshuffleBtn">Reshuffle</button>
     </div>
     <div id="entryList"></div>
   </div>
@@ -144,7 +143,6 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   const LOG_SHEET_NAME = "Buggy Log";
   const LOG_SHEET_HEADER = ["Timestamp", "Buggy", "Inventory ID", "Inventory Name", "Description", "Qty", "UOM"];
   const ENTRIES_KEY = "bmlEntries";
-  const GROUP_MODE_KEY = "bmlGroupMode";
   const CATALOG_FILE_ID_KEY = "bmlCatalogFileId";
   const MAX_RESULTS = 30;
 
@@ -384,8 +382,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   // =====================================================================
   let entries = [];
   let selected = null;
-  let groupMode = "buggy"; // "buggy" | "code"
-  try { groupMode = localStorage.getItem(GROUP_MODE_KEY) || "buggy"; } catch (e) { groupMode = "buggy"; }
+  let groupMode = "buggy"; // "buggy" | "code" - always starts in the normal view; Reshuffle is a momentary action, not a remembered preference.
 
   function loadEntries() {
     try { const raw = localStorage.getItem(ENTRIES_KEY); if (raw) entries = JSON.parse(raw); } catch (e) { entries = []; }
@@ -395,13 +392,12 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   }
   function setGroupMode(mode) {
     groupMode = mode;
-    try { localStorage.setItem(GROUP_MODE_KEY, mode); } catch (e) { /* ignore */ }
-    $("groupByBuggyBtn").classList.toggle("active", mode === "buggy");
-    $("groupByCodeBtn").classList.toggle("active", mode === "code");
+    const btn = $("reshuffleBtn");
+    btn.textContent = mode === "code" ? "Back to Buggy View" : "Reshuffle";
+    btn.classList.toggle("active", mode === "code");
     renderEntries();
   }
-  $("groupByBuggyBtn").onclick = () => setGroupMode("buggy");
-  $("groupByCodeBtn").onclick = () => setGroupMode("code");
+  $("reshuffleBtn").onclick = () => setGroupMode(groupMode === "code" ? "buggy" : "code");
 
   function renderResults(term) {
     const list = $("resultsList"), none = $("noResults");
@@ -516,43 +512,23 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     const list = $("entryList");
     if (!entries.length) { list.innerHTML = '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No entries yet.</div>'; return; }
 
-    const indexed = entries.map((en, i) => ({ en, i }));
-    const visible = groupMode === "code" ? indexed.filter(x => isCombinableUom(x.en.uom)) : indexed;
-    if (!visible.length) {
-      list.innerHTML = '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No Bags/Box entries yet - "By Code" only shows combinable units.</div>';
-      return;
-    }
+    if (groupMode === "code") { renderReshuffleSuggestions(); return; }
 
-    const keyOf = x => groupMode === "code" ? x.en.code : (x.en.buggy || "(No buggy #)");
-    const groups = new Map(); // key -> { items: [{en,i}], latest: timestamp, buggies: Set }
-    for (const x of visible) {
-      const key = keyOf(x);
-      if (!groups.has(key)) groups.set(key, { items: [], latest: x.en.timestamp, buggies: new Set() });
+    const groups = new Map(); // buggy -> { items: [{en,i}], latest: timestamp }
+    entries.forEach((en, i) => {
+      const key = en.buggy || "(No buggy #)";
+      if (!groups.has(key)) groups.set(key, { items: [], latest: en.timestamp });
       const g = groups.get(key);
-      g.items.push(x);
-      g.buggies.add(x.en.buggy || "");
-      if (x.en.timestamp > g.latest) g.latest = x.en.timestamp;
-    }
-    // In "By Code", a code sitting in just one buggy already is complete -
-    // nothing to reshuffle, so only show codes split across 2+ buggies.
-    let orderedKeys = Array.from(groups.keys());
-    if (groupMode === "code") orderedKeys = orderedKeys.filter(k => groups.get(k).buggies.size > 1);
-    orderedKeys.sort((a, b) => groups.get(b).latest.localeCompare(groups.get(a).latest));
-    if (groupMode === "code" && !orderedKeys.length) {
-      list.innerHTML = '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No codes split across multiple buggies yet - nothing to reshuffle.</div>';
-      return;
-    }
+      g.items.push({ en, i });
+      if (en.timestamp > g.latest) g.latest = en.timestamp;
+    });
+    const orderedKeys = Array.from(groups.keys()).sort((a, b) => groups.get(b).latest.localeCompare(groups.get(a).latest));
 
-    const hideBuggy = groupMode === "buggy";
-    const hideCode = groupMode === "code";
     list.innerHTML = orderedKeys.map(key => {
       const g = groups.get(key);
-      const headerLabel = groupMode === "code"
-        ? esc(key) + (g.items[0].en.name ? " — " + esc(g.items[0].en.name) : "")
-        : "Buggy " + esc(key);
-      return '<div class="groupHeader">' + headerLabel +
+      return '<div class="groupHeader">Buggy ' + esc(key) +
         ' <span class="groupCount">(' + g.items.length + ")</span></div>" +
-        g.items.map(x => entryRowHtml(x.en, x.i, hideBuggy, hideCode)).join("");
+        g.items.map(x => entryRowHtml(x.en, x.i, true, false)).join("");
     }).join("");
 
     list.querySelectorAll(".delBtn").forEach(btn => {
@@ -563,6 +539,61 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
         renderEntries();
       };
     });
+  }
+
+  // Reshuffle view: for each code (combinable units only - bags and boxes
+  // of the same code are kept as separate quantities, since they can't be
+  // combined), find the buggy that already holds the most of it and
+  // suggest moving the rest there, so each buggy ends up holding one code
+  // instead of a mix. Read-only - fix a logged mistake from the normal
+  // By Buggy view instead.
+  function renderReshuffleSuggestions() {
+    const list = $("entryList");
+    const visible = entries.filter(en => isCombinableUom(en.uom));
+    if (!visible.length) {
+      list.innerHTML = '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No Bags/Box entries yet - reshuffle only works on combinable units.</div>';
+      return;
+    }
+
+    const groups = new Map(); // "code||uom" -> { code, name, uom, latest, perBuggy: Map(buggy->qty) }
+    for (const en of visible) {
+      const uom = String(en.uom || "").trim();
+      const key = en.code + "||" + uom.toLowerCase();
+      if (!groups.has(key)) groups.set(key, { code: en.code, name: en.name, uom, latest: en.timestamp, perBuggy: new Map() });
+      const g = groups.get(key);
+      const buggy = en.buggy || "(No buggy #)";
+      g.perBuggy.set(buggy, (g.perBuggy.get(buggy) || 0) + (Number(en.qty) || 0));
+      if (en.timestamp > g.latest) g.latest = en.timestamp;
+    }
+
+    // A code sitting in just one buggy is already complete - nothing to move.
+    const keys = Array.from(groups.keys()).filter(k => groups.get(k).perBuggy.size > 1);
+    keys.sort((a, b) => groups.get(b).latest.localeCompare(groups.get(a).latest));
+    if (!keys.length) {
+      list.innerHTML = '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No codes split across multiple buggies yet - nothing to reshuffle.</div>';
+      return;
+    }
+
+    list.innerHTML = keys.map(key => {
+      const g = groups.get(key);
+      // Target buggy = whichever already holds the most - move everything else into it.
+      const rows = Array.from(g.perBuggy.entries())
+        .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
+      const [targetBuggy, targetQty] = rows[0];
+      const keepRow = '<div class="entryRow"><div class="info">' +
+        '<div class="code">Keep in Buggy ' + esc(targetBuggy) + '</div>' +
+        '<div class="meta">Already has the most - ' + esc(targetQty) + (g.uom ? " " + esc(g.uom) : "") + '</div>' +
+        '</div></div>';
+      const moveRows = rows.slice(1).map(([buggy, qty]) =>
+        '<div class="entryRow"><div class="info">' +
+        '<div class="code">Buggy ' + esc(buggy) + ' &rarr; Buggy ' + esc(targetBuggy) + '</div>' +
+        '<div class="meta">Move ' + esc(qty) + (g.uom ? " " + esc(g.uom) : "") + '</div>' +
+        '</div></div>'
+      ).join("");
+      return '<div class="groupHeader">' + esc(g.code) + (g.name ? " — " + esc(g.name) : "") + (g.uom ? " (" + esc(g.uom) + ")" : "") +
+        ' <span class="groupCount">(' + g.perBuggy.size + " buggies)</span></div>" +
+        keepRow + moveRows;
+    }).join("");
   }
 
   $("clearLogBtn").onclick = () => {
@@ -648,8 +679,6 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     $("src").className = "badge live";
     $("auth").style.display = "none";
     loadEntries();
-    $("groupByBuggyBtn").classList.toggle("active", groupMode === "buggy");
-    $("groupByCodeBtn").classList.toggle("active", groupMode === "code");
     await pickCatalogFile();
   }
 
