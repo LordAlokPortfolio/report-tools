@@ -47,6 +47,12 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 #logHeader .count{font-size:13px;color:#5b6b7c;font-weight:700}
 #logActions{display:flex;gap:8px;margin-bottom:6px}
 #logActions button{flex:1;font-size:13px;font-weight:700;padding:9px 4px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:8px}
+#groupToggle{display:flex;gap:8px;margin-bottom:10px}
+.groupBtn{flex:1;font-size:13px;font-weight:700;padding:8px 4px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:8px}
+.groupBtn.active{background:#1d2733;color:#fff;border-color:#1d2733}
+.groupHeader{font-size:13px;font-weight:700;color:#1d2733;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid #dde3ea}
+.groupHeader:first-child{margin-top:0}
+.groupHeader .groupCount{font-weight:400;color:#8a97a3;font-size:12px}
 #syncBtn{border-color:#1e5a96 !important;color:#1e5a96 !important}
 #syncBtn:disabled{opacity:.5}
 #syncStatus{font-size:11px;color:#8a97a3;text-align:center;margin-bottom:10px}
@@ -59,7 +65,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 #reloadCatalogBtn{font-size:12px;color:#5b6b7c;text-align:center;display:block;margin-top:16px}
 </style></head><body>
 <header><span>Buggy Material Log</span><span id="src" class="badge off">NOT CONNECTED</span></header>
-<div id="buildInfo">Build: v2</div>
+<div id="buildInfo">Build: v3</div>
 <div id="toast"></div>
 <div id="auth">
   <div id="status">Loading...</div>
@@ -106,6 +112,10 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       <button type="button" id="clearLogBtn">Clear all</button>
     </div>
     <div id="syncStatus"></div>
+    <div id="groupToggle">
+      <button type="button" class="groupBtn" id="groupByBuggyBtn">By Buggy</button>
+      <button type="button" class="groupBtn" id="groupByCodeBtn">By Code</button>
+    </div>
     <div id="entryList"></div>
   </div>
 
@@ -134,6 +144,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   const LOG_SHEET_NAME = "Buggy Log";
   const LOG_SHEET_HEADER = ["Timestamp", "Buggy", "Inventory ID", "Inventory Name", "Description", "Qty", "UOM"];
   const ENTRIES_KEY = "bmlEntries";
+  const GROUP_MODE_KEY = "bmlGroupMode";
   const CATALOG_FILE_ID_KEY = "bmlCatalogFileId";
   const MAX_RESULTS = 30;
 
@@ -373,6 +384,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   // =====================================================================
   let entries = [];
   let selected = null;
+  let groupMode = "buggy"; // "buggy" | "code"
+  try { groupMode = localStorage.getItem(GROUP_MODE_KEY) || "buggy"; } catch (e) { groupMode = "buggy"; }
 
   function loadEntries() {
     try { const raw = localStorage.getItem(ENTRIES_KEY); if (raw) entries = JSON.parse(raw); } catch (e) { entries = []; }
@@ -380,6 +393,15 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   function saveEntriesLocal() {
     try { localStorage.setItem(ENTRIES_KEY, JSON.stringify(entries)); } catch (e) { /* storage unavailable - still usable this session */ }
   }
+  function setGroupMode(mode) {
+    groupMode = mode;
+    try { localStorage.setItem(GROUP_MODE_KEY, mode); } catch (e) { /* ignore */ }
+    $("groupByBuggyBtn").classList.toggle("active", mode === "buggy");
+    $("groupByCodeBtn").classList.toggle("active", mode === "code");
+    renderEntries();
+  }
+  $("groupByBuggyBtn").onclick = () => setGroupMode("buggy");
+  $("groupByCodeBtn").onclick = () => setGroupMode("code");
 
   function renderResults(term) {
     const list = $("resultsList"), none = $("noResults");
@@ -463,6 +485,27 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     renderEntries();
   };
 
+  // "By Code" is for planning which codes to consolidate into fewer
+  // buggies - that only makes sense for loose, combinable units (bags/
+  // boxes). A Buggy-unit or a Skid is already its own fixed physical unit,
+  // so those entries are left out of that view (still kept everywhere
+  // else - full list, CSV, OneDrive sync).
+  function isCombinableUom(uom) {
+    const u = String(uom || "").trim().toLowerCase();
+    return u === "bags" || u === "bag" || u === "box" || u === "boxes";
+  }
+
+  function entryRowHtml(en, i, hideBuggy, hideCode) {
+    const left = hideCode ? "" : esc(en.code);
+    const buggyPart = hideBuggy ? "" : (en.buggy ? "Buggy " + esc(en.buggy) : "");
+    const firstLine = [left, buggyPart].filter(Boolean).join(" &middot; ") || esc(en.code);
+    return '<div class="entryRow' + (en.synced ? "" : " pending") + '"><div class="info">' +
+      '<div class="code">' + firstLine + "</div>" +
+      '<div class="meta">' + esc(en.name || "") + " &middot; Qty " + esc(en.qty) + (en.uom ? " " + esc(en.uom) : "") + "</div>" +
+      "</div>" +
+      '<button type="button" class="delBtn" data-i="' + i + '">Delete</button></div>';
+  }
+
   function renderEntries() {
     $("entryCount").textContent = entries.length;
     const pending = entries.filter(e => !e.synced).length;
@@ -472,13 +515,46 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     $("syncBtn").disabled = !pending;
     const list = $("entryList");
     if (!entries.length) { list.innerHTML = '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No entries yet.</div>'; return; }
-    list.innerHTML = entries.map((en, i) =>
-      '<div class="entryRow' + (en.synced ? "" : " pending") + '"><div class="info">' +
-      '<div class="code">' + esc(en.code) + (en.buggy ? " &middot; Buggy " + esc(en.buggy) : "") + "</div>" +
-      '<div class="meta">' + esc(en.name || "") + " &middot; Qty " + esc(en.qty) + (en.uom ? " " + esc(en.uom) : "") + "</div>" +
-      "</div>" +
-      '<button type="button" class="delBtn" data-i="' + i + '">Delete</button></div>'
-    ).join("");
+
+    const indexed = entries.map((en, i) => ({ en, i }));
+    const visible = groupMode === "code" ? indexed.filter(x => isCombinableUom(x.en.uom)) : indexed;
+    if (!visible.length) {
+      list.innerHTML = '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No Bags/Box entries yet - "By Code" only shows combinable units.</div>';
+      return;
+    }
+
+    const keyOf = x => groupMode === "code" ? x.en.code : (x.en.buggy || "(No buggy #)");
+    const groups = new Map(); // key -> { items: [{en,i}], latest: timestamp, buggies: Set }
+    for (const x of visible) {
+      const key = keyOf(x);
+      if (!groups.has(key)) groups.set(key, { items: [], latest: x.en.timestamp, buggies: new Set() });
+      const g = groups.get(key);
+      g.items.push(x);
+      g.buggies.add(x.en.buggy || "");
+      if (x.en.timestamp > g.latest) g.latest = x.en.timestamp;
+    }
+    // In "By Code", a code sitting in just one buggy already is complete -
+    // nothing to reshuffle, so only show codes split across 2+ buggies.
+    let orderedKeys = Array.from(groups.keys());
+    if (groupMode === "code") orderedKeys = orderedKeys.filter(k => groups.get(k).buggies.size > 1);
+    orderedKeys.sort((a, b) => groups.get(b).latest.localeCompare(groups.get(a).latest));
+    if (groupMode === "code" && !orderedKeys.length) {
+      list.innerHTML = '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No codes split across multiple buggies yet - nothing to reshuffle.</div>';
+      return;
+    }
+
+    const hideBuggy = groupMode === "buggy";
+    const hideCode = groupMode === "code";
+    list.innerHTML = orderedKeys.map(key => {
+      const g = groups.get(key);
+      const headerLabel = groupMode === "code"
+        ? esc(key) + (g.items[0].en.name ? " — " + esc(g.items[0].en.name) : "")
+        : "Buggy " + esc(key);
+      return '<div class="groupHeader">' + headerLabel +
+        ' <span class="groupCount">(' + g.items.length + ")</span></div>" +
+        g.items.map(x => entryRowHtml(x.en, x.i, hideBuggy, hideCode)).join("");
+    }).join("");
+
     list.querySelectorAll(".delBtn").forEach(btn => {
       btn.onclick = () => {
         const i = Number(btn.dataset.i);
@@ -572,6 +648,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     $("src").className = "badge live";
     $("auth").style.display = "none";
     loadEntries();
+    $("groupByBuggyBtn").classList.toggle("active", groupMode === "buggy");
+    $("groupByCodeBtn").classList.toggle("active", groupMode === "code");
     await pickCatalogFile();
   }
 
