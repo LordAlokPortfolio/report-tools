@@ -65,7 +65,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 #reloadCatalogBtn{font-size:12px;color:#5b6b7c;text-align:center;display:block;margin-top:16px}
 </style></head><body>
 <header><span>Buggy Material Log</span><span id="src" class="badge off">NOT CONNECTED</span></header>
-<div id="buildInfo">Build: v6</div>
+<div id="buildInfo">Build: v7</div>
 <div id="toast"></div>
 <div id="auth">
   <div id="status">Loading...</div>
@@ -336,9 +336,11 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       const buf = await fetchCatalogArrayBuffer();
       const wb = XLSX.read(buf, { type: "array" });
       catalog = parseCatalogWorkbook(wb);
+      applyRemoteRows(readLogSheetRows(wb));
       $("loadingBox").style.display = "none";
       $("mainScreen").style.display = "block";
       renderEntries();
+      startAutoRefresh();
     } catch (e) {
       $("loadingMsg").textContent = "Could not load the catalog: " + e.message;
     }
@@ -389,6 +391,69 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   }
   function saveEntriesLocal() {
     try { localStorage.setItem(ENTRIES_KEY, JSON.stringify(entries)); } catch (e) { /* storage unavailable - still usable this session */ }
+  }
+
+  // =====================================================================
+  // REMOTE ENTRIES - what everyone (including this device) has already
+  // synced into the shared "Buggy Log" sheet, read back in so one device
+  // can see what another is doing. Logging itself stays instant/local
+  // (see above) - this is purely a read-back for display, refreshed by
+  // Sync, a periodic background pull, and on first load.
+  // =====================================================================
+  let remoteEntries = [];
+  function entryKey(en) {
+    return en.timestamp + "||" + en.code + "||" + (en.buggy || "") + "||" + en.qty + "||" + en.uom;
+  }
+  // This device's own local entries (synced or not) take priority over the
+  // same row read back from the shared sheet, so nothing this device
+  // logged ever appears to double once it's synced.
+  function mergedEntries() {
+    const localKeys = new Set(entries.map(entryKey));
+    return entries.concat(remoteEntries.filter(r => !localKeys.has(entryKey(r))));
+  }
+  function readLogSheetRows(wb) {
+    const ws = wb.Sheets[LOG_SHEET_NAME];
+    if (!ws) return [LOG_SHEET_HEADER.slice()];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+    return rows.length ? rows : [LOG_SHEET_HEADER.slice()];
+  }
+  function applyRemoteRows(rows) {
+    const parsed = [];
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r || !String(r[2] || "").trim()) continue; // no Inventory ID - skip a blank row
+      parsed.push({
+        timestamp: String(r[0] || ""), buggy: String(r[1] || ""),
+        code: String(r[2] || ""), name: String(r[3] || ""), desc: String(r[4] || ""),
+        qty: Number(r[5]) || 0, uom: String(r[6] || ""),
+        synced: true, remote: true,
+      });
+    }
+    remoteEntries = parsed;
+  }
+  let remoteFetchInFlight = null;
+  async function refreshRemoteOnly(silent) {
+    if (remoteFetchInFlight) return remoteFetchInFlight;
+    remoteFetchInFlight = (async () => {
+      try {
+        await ensureXLSX();
+        const buf = await fetchCatalogArrayBuffer();
+        const wb = XLSX.read(buf, { type: "array" });
+        applyRemoteRows(readLogSheetRows(wb));
+        renderEntries();
+      } catch (e) {
+        if (!silent) showToast("Could not refresh from OneDrive: " + e.message, true);
+      } finally {
+        remoteFetchInFlight = null;
+      }
+    })();
+    return remoteFetchInFlight;
+  }
+  let autoRefreshStarted = false;
+  function startAutoRefresh() {
+    if (autoRefreshStarted) return;
+    autoRefreshStarted = true;
+    setInterval(() => { if (!document.hidden) refreshRemoteOnly(true); }, 60000);
   }
   function setGroupMode(mode) {
     groupMode = mode;
@@ -495,31 +560,31 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     const left = hideCode ? "" : esc(en.code);
     const buggyPart = hideBuggy ? "" : (en.buggy ? "Buggy " + esc(en.buggy) : "");
     const firstLine = [left, buggyPart].filter(Boolean).join(" &middot; ") || esc(en.code);
+    const delBtn = (en.remote || i < 0) ? "" : '<button type="button" class="delBtn" data-i="' + i + '">Delete</button>';
     return '<div class="entryRow' + (en.synced ? "" : " pending") + '"><div class="info">' +
       '<div class="code">' + firstLine + "</div>" +
       '<div class="meta">' + esc(en.name || "") + " &middot; Qty " + esc(en.qty) + (en.uom ? " " + esc(en.uom) : "") + "</div>" +
-      "</div>" +
-      '<button type="button" class="delBtn" data-i="' + i + '">Delete</button></div>';
+      "</div>" + delBtn + "</div>";
   }
 
   function renderEntries() {
-    $("entryCount").textContent = entries.length;
+    const merged = mergedEntries();
+    $("entryCount").textContent = merged.length;
     const pending = entries.filter(e => !e.synced).length;
     $("syncStatus").textContent = entries.length
       ? (pending ? pending + " not yet synced to OneDrive" : "All synced to OneDrive")
-      : "";
-    $("syncBtn").disabled = !pending;
+      : (remoteEntries.length ? "Showing entries synced from OneDrive" : "");
     const list = $("entryList");
-    if (!entries.length) { list.innerHTML = '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No entries yet.</div>'; return; }
+    if (!merged.length) { list.innerHTML = '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No entries yet.</div>'; return; }
 
-    if (groupMode === "code") { renderReshuffleSuggestions(); return; }
+    if (groupMode === "code") { renderReshuffleSuggestions(merged); return; }
 
     const groups = new Map(); // buggy -> { items: [{en,i}], latest: timestamp }
-    entries.forEach((en, i) => {
+    merged.forEach(en => {
       const key = en.buggy || "(No buggy #)";
       if (!groups.has(key)) groups.set(key, { items: [], latest: en.timestamp });
       const g = groups.get(key);
-      g.items.push({ en, i });
+      g.items.push({ en, i: en.remote ? -1 : entries.indexOf(en) });
       if (en.timestamp > g.latest) g.latest = en.timestamp;
     });
     const orderedKeys = Array.from(groups.keys()).sort((a, b) => groups.get(b).latest.localeCompare(groups.get(a).latest));
@@ -551,9 +616,9 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   // suggest moving the rest there, so each buggy ends up holding one code
   // instead of a mix. Read-only - fix a logged mistake from the normal
   // By Buggy view instead.
-  function renderReshuffleSuggestions() {
+  function renderReshuffleSuggestions(merged) {
     const list = $("entryList");
-    const visible = entries.filter(en => isCombinableUom(en.uom));
+    const visible = merged.filter(en => isCombinableUom(en.uom));
     if (!visible.length) {
       list.innerHTML = '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No Bags/Box entries yet - reshuffle only works on combinable units.</div>';
       return;
@@ -632,46 +697,46 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   // SAME workbook, re-reading it first so we don't clobber anyone else's
   // concurrent edits, and never touching the original catalog sheet.
   // =====================================================================
+  // Tapping Sync always does two things: pushes anything logged on this
+  // device that isn't synced yet (if any), then reads the shared sheet
+  // back in - so tapping it with nothing new to push still pulls in
+  // whatever other devices have synced since you last looked.
   async function doSync() {
     const unsynced = entries.filter(e => !e.synced);
-    if (!unsynced.length) return;
     const btn = $("syncBtn");
-    btn.disabled = true; btn.textContent = "Syncing…";
+    btn.disabled = true; btn.textContent = unsynced.length ? "Syncing…" : "Checking…";
     try {
       await ensureXLSX();
       const buf = await fetchCatalogArrayBuffer();
       const wb = XLSX.read(buf, { type: "array" });
-      let rows;
-      const existingWs = wb.Sheets[LOG_SHEET_NAME];
-      if (existingWs) {
-        rows = XLSX.utils.sheet_to_json(existingWs, { header: 1, defval: "" });
-        if (!rows.length) rows = [LOG_SHEET_HEADER.slice()];
-      } else {
-        rows = [LOG_SHEET_HEADER.slice()];
+      const rows = readLogSheetRows(wb);
+      if (unsynced.length) {
+        for (const en of unsynced.slice().reverse()) {
+          rows.push([en.timestamp, en.buggy, en.code, en.name, en.desc, en.qty, en.uom]);
+        }
+        const newWs = XLSX.utils.aoa_to_sheet(rows);
+        wb.Sheets[LOG_SHEET_NAME] = newWs;
+        if (!wb.SheetNames.includes(LOG_SHEET_NAME)) wb.SheetNames.push(LOG_SHEET_NAME);
+        const outArr = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+        const outBlob = new Blob([outArr], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        await graph(`/drives/${targetFolder.driveId}/items/${catalogFile.id}/content`, "PUT", outBlob);
+        unsynced.forEach(e => { e.synced = true; });
+        saveEntriesLocal();
       }
-      for (const en of unsynced.slice().reverse()) {
-        rows.push([en.timestamp, en.buggy, en.code, en.name, en.desc, en.qty, en.uom]);
-      }
-      const newWs = XLSX.utils.aoa_to_sheet(rows);
-      wb.Sheets[LOG_SHEET_NAME] = newWs;
-      if (!wb.SheetNames.includes(LOG_SHEET_NAME)) wb.SheetNames.push(LOG_SHEET_NAME);
-      const outArr = XLSX.write(wb, { type: "array", bookType: "xlsx" });
-      const outBlob = new Blob([outArr], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-      await graph(`/drives/${targetFolder.driveId}/items/${catalogFile.id}/content`, "PUT", outBlob);
-      unsynced.forEach(e => { e.synced = true; });
-      saveEntriesLocal();
-      renderEntries();
-      showToast("Synced " + unsynced.length + " entr" + (unsynced.length === 1 ? "y" : "ies") + " to OneDrive");
+      applyRemoteRows(rows);
+      showToast(unsynced.length
+        ? "Synced " + unsynced.length + " entr" + (unsynced.length === 1 ? "y" : "ies") + " to OneDrive"
+        : "Up to date with OneDrive");
     } catch (e) {
       if (e.status === 401) {
         if (await trySilent()) { btn.disabled = false; btn.textContent = "Sync to OneDrive"; return doSync(); }
         showSignInNeeded("Your sign-in expired. Please sign in again.");
         return;
       }
-      showToast("Sync failed: " + e.message, true);
+      showToast("Could not sync: " + e.message, true);
     } finally {
       const liveBtn = $("syncBtn");
-      if (liveBtn) { liveBtn.textContent = "Sync to OneDrive"; renderEntries(); }
+      if (liveBtn) { liveBtn.disabled = false; liveBtn.textContent = "Sync to OneDrive"; renderEntries(); }
     }
   }
   $("syncBtn").onclick = doSync;
