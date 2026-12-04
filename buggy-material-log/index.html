@@ -21,6 +21,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 #pickerBox p{color:#5b6b7c;font-size:14px}
 .pickerRow{display:block;width:100%;text-align:left;font-size:15px;font-weight:700;padding:12px;margin-bottom:8px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:8px}
 #mainScreen{display:none;padding:14px 16px}
+.row2{display:flex;gap:10px}
+.row2 .field{flex:1}
 .field{margin-bottom:12px}
 .field label{display:block;font-size:12px;font-weight:700;color:#5b6b7c;text-transform:uppercase;letter-spacing:.03em;margin-bottom:5px}
 .field input{width:100%;height:46px;padding:0 12px;font-size:16px;border:1px solid #9aa7b5;border-radius:8px}
@@ -29,6 +31,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .resultRow{padding:10px 12px;border-bottom:1px solid #eef2f6}
 .resultRow:last-child{border-bottom:none}
 .resultRow .code{font-weight:700;font-size:15px}
+.uom{font-weight:400;font-size:12px;color:#5b6b7c;background:#eef2f6;padding:1px 7px;border-radius:10px}
 .resultRow .name{font-size:13px;color:#4a5a6a;margin-top:2px}
 .resultRow .desc{font-size:12px;color:#8a97a3;margin-top:1px}
 #noResults{padding:12px;color:#8a97a3;font-size:13px;display:none}
@@ -88,7 +91,10 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   </div>
 
   <form id="qtyForm">
-    <div class="field"><label>Qty</label><input type="number" id="qtyInput" inputmode="decimal" min="0" step="any"></div>
+    <div class="row2">
+      <div class="field"><label>Qty</label><input type="number" id="qtyInput" inputmode="decimal" min="0" step="any"></div>
+      <div class="field"><label>Unit</label><input type="text" id="uomInput" placeholder="Buggy, Bags, Skids..."></div>
+    </div>
     <button type="submit" id="saveBtn" disabled>Save Entry</button>
   </form>
 
@@ -126,7 +132,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   const TOP_FOLDER_NAME = "WAREHOUSE AUDITS 2026";
   const SUB_FOLDER_NAME = "BUGGY MATERIAL LOG";
   const LOG_SHEET_NAME = "Buggy Log";
-  const LOG_SHEET_HEADER = ["Timestamp", "Buggy", "Inventory ID", "Inventory Name", "Description", "Qty"];
+  const LOG_SHEET_HEADER = ["Timestamp", "Buggy", "Inventory ID", "Inventory Name", "Description", "Qty", "UOM"];
   const ENTRIES_KEY = "bmlEntries";
   const CATALOG_FILE_ID_KEY = "bmlCatalogFileId";
   const MAX_RESULTS = 30;
@@ -289,6 +295,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     if (codeIdx === -1) codeIdx = idIdx;
     let nameIdx = headers.findIndex(h => h.includes("name"));
     let descIdx = headers.findIndex(h => h.includes("desc"));
+    let uomIdx = headers.findIndex(h => h.includes("uom"));
+    if (uomIdx === -1) uomIdx = headers.findIndex(h => h.includes("unit"));
     if (idIdx === -1) idIdx = 0;
     if (nameIdx === -1) nameIdx = 1;
     if (descIdx === -1) descIdx = 2;
@@ -302,6 +310,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
         code,
         name: String(r[nameIdx] === undefined ? "" : r[nameIdx]).trim(),
         desc: String(r[descIdx] === undefined ? "" : r[descIdx]).trim(),
+        uom: uomIdx === -1 ? "" : String(r[uomIdx] === undefined ? "" : r[uomIdx]).trim(),
       });
     }
     if (!out.length) throw new Error("No rows with an Inventory ID were found.");
@@ -385,7 +394,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     list.style.display = "block";
     list.innerHTML = matches.map((r, i) =>
       '<div class="resultRow" data-i="' + i + '">' +
-      '<div class="code">' + esc(r.code) + '</div>' +
+      '<div class="code">' + esc(r.code) + (r.uom ? ' <span class="uom">' + esc(r.uom) + '</span>' : '') + '</div>' +
       (r.name ? '<div class="name">' + esc(r.name) + '</div>' : '') +
       (r.desc ? '<div class="desc">' + esc(r.desc) + '</div>' : '') +
       '</div>'
@@ -396,9 +405,10 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 
   function selectCode(row) {
     selected = row;
-    $("selCode").textContent = row.code;
+    $("selCode").textContent = row.code + (row.uom ? " (" + row.uom + ")" : "");
     $("selName").textContent = row.name || "";
     $("selDesc").textContent = row.desc || "";
+    $("uomInput").value = row.uom || "";
     $("selectedCard").style.display = "block";
     $("resultsList").style.display = "none";
     $("noResults").style.display = "none";
@@ -409,6 +419,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   $("clearSelBtn").onclick = e => {
     e.preventDefault();
     selected = null;
+    $("uomInput").value = "";
     $("selectedCard").style.display = "none";
     $("searchInput").focus();
     updateSaveEnabled();
@@ -434,15 +445,17 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     const qty = $("qtyInput").value;
     if (qty === "" || Number(qty) <= 0) return;
     const buggy = $("buggyInput").value.trim();
+    const uom = $("uomInput").value.trim();
     entries.unshift({
       timestamp: new Date().toISOString(), buggy,
-      id: selected.id, code: selected.code, name: selected.name, desc: selected.desc,
+      id: selected.id, code: selected.code, name: selected.name, desc: selected.desc, uom,
       qty: Number(qty), synced: false,
     });
     saveEntriesLocal();
     showToast("Saved " + selected.code + (buggy ? " → Buggy " + buggy : ""));
     selected = null;
     $("selectedCard").style.display = "none";
+    $("uomInput").value = "";
     $("qtyInput").value = "";
     $("searchInput").value = "";
     $("searchInput").focus();
@@ -462,7 +475,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     list.innerHTML = entries.map((en, i) =>
       '<div class="entryRow' + (en.synced ? "" : " pending") + '"><div class="info">' +
       '<div class="code">' + esc(en.code) + (en.buggy ? " &middot; Buggy " + esc(en.buggy) : "") + "</div>" +
-      '<div class="meta">' + esc(en.name || "") + " &middot; Qty " + esc(en.qty) + "</div>" +
+      '<div class="meta">' + esc(en.name || "") + " &middot; Qty " + esc(en.qty) + (en.uom ? " " + esc(en.uom) : "") + "</div>" +
       "</div>" +
       '<button type="button" class="delBtn" data-i="' + i + '">Delete</button></div>'
     ).join("");
@@ -492,8 +505,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     if (!entries.length) { alert("No entries to download yet."); return; }
     function csvField(v) { v = String(v === null || v === undefined ? "" : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
     function csvRow(fields) { return fields.map(csvField).join(",") + "\r\n"; }
-    let csv = csvRow(["Timestamp", "Buggy", "Inventory ID", "Inventory Name", "Description", "Qty"]);
-    for (const en of entries.slice().reverse()) csv += csvRow([en.timestamp, en.buggy, en.code, en.name, en.desc, en.qty]);
+    let csv = csvRow(["Timestamp", "Buggy", "Inventory ID", "Inventory Name", "Description", "Qty", "UOM"]);
+    for (const en of entries.slice().reverse()) csv += csvRow([en.timestamp, en.buggy, en.code, en.name, en.desc, en.qty, en.uom]);
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -526,7 +539,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
         rows = [LOG_SHEET_HEADER.slice()];
       }
       for (const en of unsynced.slice().reverse()) {
-        rows.push([en.timestamp, en.buggy, en.code, en.name, en.desc, en.qty]);
+        rows.push([en.timestamp, en.buggy, en.code, en.name, en.desc, en.qty, en.uom]);
       }
       const newWs = XLSX.utils.aoa_to_sheet(rows);
       wb.Sheets[LOG_SHEET_NAME] = newWs;
