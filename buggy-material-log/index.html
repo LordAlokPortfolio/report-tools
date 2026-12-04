@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Buggy Material Log</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Buggy Material Log">
+<meta name="theme-color" content="#1d2733">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,Segoe UI,Arial,sans-serif;margin:0;color:#1d2733;background:#f5f6f8;font-size:16px;padding-bottom:env(safe-area-inset-bottom)}
+header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.badge{font-size:12px;padding:3px 9px;border-radius:10px;font-weight:700}
+.badge.off{background:#8a97a3;color:#fff}.badge.live{background:#2e9e5b;color:#fff}
+#buildInfo{padding:5px 16px;font-size:11px;color:#8a97a3;background:#fff;border-bottom:1px solid #eef2f6}
+#auth{padding:10px 16px;background:#fff;border-bottom:1px solid #dde3ea;font-size:14px;color:#4a5a6a}
+#auth button{font-size:16px;padding:10px 16px;border:1px solid #1d2733;background:#1d2733;color:#fff;border-radius:8px;margin-top:8px}
+#toast{display:none;padding:10px 16px;background:#2e9e5b;color:#fff;font-weight:700;text-align:center;font-size:14px}
+#toast.err{background:#c0392b}
+#loadingBox{padding:30px 16px;text-align:center;color:#5b6b7c;display:none}
+#pickerBox{padding:16px;display:none}
+#pickerBox p{color:#5b6b7c;font-size:14px}
+.pickerRow{display:block;width:100%;text-align:left;font-size:15px;font-weight:700;padding:12px;margin-bottom:8px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:8px}
+#mainScreen{display:none;padding:14px 16px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;font-weight:700;color:#5b6b7c;text-transform:uppercase;letter-spacing:.03em;margin-bottom:5px}
+.field input{width:100%;height:46px;padding:0 12px;font-size:16px;border:1px solid #9aa7b5;border-radius:8px}
+#searchInput{width:100%;height:48px;padding:0 12px;font-size:16px;border:1px solid #9aa7b5;border-radius:8px}
+#resultsList{max-height:260px;overflow-y:auto;border:1px solid #dde3ea;border-radius:8px;margin-top:8px;background:#fff;display:none}
+.resultRow{padding:10px 12px;border-bottom:1px solid #eef2f6}
+.resultRow:last-child{border-bottom:none}
+.resultRow .code{font-weight:700;font-size:15px}
+.resultRow .name{font-size:13px;color:#4a5a6a;margin-top:2px}
+.resultRow .desc{font-size:12px;color:#8a97a3;margin-top:1px}
+#noResults{padding:12px;color:#8a97a3;font-size:13px;display:none}
+#selectedCard{display:none;background:#fff;border:1px solid #1e5a96;border-radius:8px;padding:12px;margin-top:10px}
+#selectedCard .code{font-weight:700;font-size:16px}
+#selectedCard .name{font-size:13px;color:#4a5a6a;margin-top:2px}
+#selectedCard .desc{font-size:12px;color:#8a97a3;margin-top:1px}
+#selectedCard .clearSel{font-size:12px;color:#c0392b;margin-top:8px;display:inline-block}
+#saveBtn{display:block;width:100%;font-size:16px;font-weight:700;padding:14px;border:none;border-radius:8px;background:#2e9e5b;color:#fff;margin-top:14px}
+#saveBtn:disabled{opacity:.5}
+#logSection{margin-top:22px}
+#logHeader{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#logHeader .count{font-size:13px;color:#5b6b7c;font-weight:700}
+#logActions{display:flex;gap:8px;margin-bottom:6px}
+#logActions button{flex:1;font-size:13px;font-weight:700;padding:9px 4px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:8px}
+#syncBtn{border-color:#1e5a96 !important;color:#1e5a96 !important}
+#syncBtn:disabled{opacity:.5}
+#syncStatus{font-size:11px;color:#8a97a3;text-align:center;margin-bottom:10px}
+.entryRow{background:#fff;border:1px solid #eef2f6;border-radius:8px;padding:10px 12px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.entryRow .info{flex:1}
+.entryRow .code{font-weight:700;font-size:14px}
+.entryRow .meta{font-size:12px;color:#5b6b7c;margin-top:2px}
+.entryRow.pending .code::after{content:" (not synced)";font-weight:400;font-size:11px;color:#c47f17}
+.entryRow .delBtn{font-size:12px;color:#c0392b;border:1px solid #c0392b;background:#fff;border-radius:6px;padding:6px 10px}
+#reloadCatalogBtn{font-size:12px;color:#5b6b7c;text-align:center;display:block;margin-top:16px}
+</style></head><body>
+<header><span>Buggy Material Log</span><span id="src" class="badge off">NOT CONNECTED</span></header>
+<div id="buildInfo">Build: v1</div>
+<div id="toast"></div>
+<div id="auth">
+  <div id="status">Loading...</div>
+  <button id="signIn" style="display:none">Sign in with Microsoft</button>
+</div>
+
+<div id="loadingBox"><div id="loadingMsg">Loading catalog from OneDrive&hellip;</div></div>
+
+<div id="pickerBox">
+  <p>More than one .xlsx file is in the BUGGY MATERIAL LOG folder - pick the one to use as the catalog:</p>
+  <div id="pickerList"></div>
+</div>
+
+<div id="mainScreen">
+  <div class="field"><label>Buggy #</label><input type="text" id="buggyInput" placeholder="e.g. 12" inputmode="numeric"></div>
+
+  <div class="field">
+    <label>Search code</label>
+    <input type="text" id="searchInput" placeholder="Type part of the inventory ID...">
+    <div id="resultsList"></div>
+    <div id="noResults">No matching codes.</div>
+  </div>
+
+  <div id="selectedCard">
+    <div class="code" id="selCode"></div>
+    <div class="name" id="selName"></div>
+    <div class="desc" id="selDesc"></div>
+    <a href="#" class="clearSel" id="clearSelBtn">Change code</a>
+  </div>
+
+  <form id="qtyForm">
+    <div class="field"><label>Qty</label><input type="number" id="qtyInput" inputmode="decimal" min="0" step="any"></div>
+    <button type="submit" id="saveBtn" disabled>Save Entry</button>
+  </form>
+
+  <div id="logSection">
+    <div id="logHeader"><span>Logged entries</span><span class="count" id="entryCount">0</span></div>
+    <div id="logActions">
+      <button type="button" id="syncBtn">Sync to OneDrive</button>
+      <button type="button" id="downloadBtn">Download CSV</button>
+      <button type="button" id="clearLogBtn">Clear all</button>
+    </div>
+    <div id="syncStatus"></div>
+    <div id="entryList"></div>
+  </div>
+
+  <a href="#" id="reloadCatalogBtn">Reload catalog from OneDrive</a>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s === null || s === undefined ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // Same app registration/tenant as every other OneDrive-connected tool here.
+  const MSAL_CONFIG = {
+    auth: {
+      clientId: "99b2c3fe-cae0-4e09-b49a-5b57c7bdc2ca",
+      authority: "https://login.microsoftonline.com/972ad3c5-73ca-4f41-89d7-56485631c283",
+      redirectUri: window.location.href.split("?")[0].split("#")[0],
+    },
+    cache: { cacheLocation: "localStorage" },
+  };
+  const GRAPH_SCOPES = ["User.Read", "Files.ReadWrite"];
+
+  const TOP_FOLDER_NAME = "WAREHOUSE AUDITS 2026";
+  const SUB_FOLDER_NAME = "BUGGY MATERIAL LOG";
+  const LOG_SHEET_NAME = "Buggy Log";
+  const LOG_SHEET_HEADER = ["Timestamp", "Buggy", "Inventory ID", "Inventory Name", "Description", "Qty"];
+  const ENTRIES_KEY = "bmlEntries";
+  const CATALOG_FILE_ID_KEY = "bmlCatalogFileId";
+  const MAX_RESULTS = 30;
+
+  // =====================================================================
+  // MICROSOFT SIGN-IN
+  // =====================================================================
+  let msalApp = null, token = null, msalReadyPromise = null, redirectResult = null;
+  function loadScript(src) {
+    return new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = src; s.onload = res; s.onerror = () => rej(new Error("could not load " + src));
+      document.head.appendChild(s);
+    });
+  }
+  async function ensureMsal() {
+    if (window.msal) return;
+    const urls = [
+      "https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js",
+      "https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js",
+    ];
+    let lastErr;
+    for (const u of urls) { try { await loadScript(u); if (window.msal) return; } catch (e) { lastErr = e; } }
+    throw lastErr || new Error("Microsoft sign-in library did not load.");
+  }
+  // Reading/writing real .xlsx files needs a real parser - SheetJS is the
+  // standard, dependency-free library for this, loaded via CDN the same way
+  // MSAL already is in this toolkit.
+  async function ensureXLSX() {
+    if (window.XLSX) return;
+    const urls = [
+      "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",
+      "https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js",
+    ];
+    let lastErr;
+    for (const u of urls) { try { await loadScript(u); if (window.XLSX) return; } catch (e) { lastErr = e; } }
+    throw lastErr || new Error("Spreadsheet library did not load.");
+  }
+  function showSignInNeeded(msg) {
+    $("status").textContent = msg;
+    $("signIn").style.display = "";
+    $("signIn").onclick = signIn;
+    $("auth").style.display = "";
+    $("loadingBox").style.display = "none";
+    $("pickerBox").style.display = "none";
+    $("mainScreen").style.display = "none";
+  }
+  async function signIn() {
+    try {
+      const app = await getMsalApp();
+      await app.loginRedirect({ scopes: GRAPH_SCOPES });
+    } catch (e) { $("status").textContent = "Sign-in failed: " + e.message; }
+  }
+  async function getMsalApp() {
+    if (!msalReadyPromise) {
+      msalReadyPromise = (async () => {
+        await ensureMsal();
+        msalApp = msalApp || new msal.PublicClientApplication(MSAL_CONFIG);
+        await msalApp.initialize();
+        redirectResult = await msalApp.handleRedirectPromise();
+        return msalApp;
+      })();
+    }
+    return msalReadyPromise;
+  }
+  async function trySilent() {
+    try {
+      const app = await getMsalApp();
+      if (redirectResult) { token = redirectResult.accessToken; return true; }
+      if (!Object.keys(localStorage).some(k => k.includes("msal"))) return false;
+      const accounts = app.getAllAccounts();
+      if (!accounts.length) return false;
+      const tr = await app.acquireTokenSilent({ scopes: GRAPH_SCOPES, account: accounts[0] });
+      token = tr.accessToken;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // =====================================================================
+  // THE ONLY NETWORK DOOR. Reads are unrestricted. Writes are hard-blocked
+  // unless the path is exactly: (a) creating the BUGGY MATERIAL LOG
+  // subfolder, or (b) a PUT to the one chosen catalog file's own content.
+  // This page never touches any other file or any sharing endpoint.
+  // =====================================================================
+  let topFolder = null, targetFolder = null, catalogFile = null; // catalogFile: {id, name}
+  async function graph(path, method, body, kind) {
+    method = method || "GET";
+    const isFolderCreate = method === "POST" && topFolder &&
+      path === `/drives/${topFolder.driveId}/items/${topFolder.id}/children` &&
+      body && body.folder && body.name === SUB_FOLDER_NAME;
+    const isCatalogWrite = method === "PUT" && targetFolder && catalogFile &&
+      path === `/drives/${targetFolder.driveId}/items/${catalogFile.id}/content`;
+    if (method !== "GET" && !isFolderCreate && !isCatalogWrite) {
+      throw new Error("Blocked: this page can only create its own folder and write to the one chosen catalog file.");
+    }
+    const headers = { Authorization: "Bearer " + token };
+    let sendBody;
+    if (body !== undefined && body !== null) {
+      if (body instanceof Blob) { sendBody = body; headers["Content-Type"] = body.type || "application/octet-stream"; }
+      else { sendBody = JSON.stringify(body); headers["Content-Type"] = "application/json"; }
+    }
+    const res = await fetch("https://graph.microsoft.com/v1.0" + path, { method, headers, body: sendBody });
+    if (!res.ok) {
+      const txt = await res.text();
+      const err = new Error("OneDrive said " + res.status + ": " + txt.slice(0, 300));
+      err.status = res.status;
+      throw err;
+    }
+    if (res.status === 204) return null;
+    if (kind === "blob") return res.blob();
+    return res.json();
+  }
+
+  async function findFolderByName(name) {
+    const found = await graph(`/me/drive/root/search(q='${encodeURIComponent(name)}')?$select=id,name,folder,parentReference`);
+    const match = (found.value || []).find(i => i.folder && i.name === name);
+    return match ? { id: match.id, driveId: match.parentReference.driveId } : null;
+  }
+  async function findChildFolder(parent, name) {
+    const children = await graph(`/drives/${parent.driveId}/items/${parent.id}/children?$select=id,name,folder&$top=200`);
+    const match = (children.value || []).find(i => i.folder && i.name === name);
+    return match ? { id: match.id, driveId: parent.driveId } : null;
+  }
+  async function ensureTargetFolder() {
+    if (targetFolder) return targetFolder;
+    topFolder = await findFolderByName(TOP_FOLDER_NAME);
+    if (!topFolder) throw new Error('Could not find a folder named "' + TOP_FOLDER_NAME + '".');
+    let sub = await findChildFolder(topFolder, SUB_FOLDER_NAME);
+    if (!sub) {
+      const created = await graph(`/drives/${topFolder.driveId}/items/${topFolder.id}/children`, "POST",
+        { name: SUB_FOLDER_NAME, folder: {}, "@microsoft.graph.conflictBehavior": "fail" });
+      sub = { id: created.id, driveId: topFolder.driveId };
+    }
+    targetFolder = sub;
+    return targetFolder;
+  }
+  async function listXlsxFiles() {
+    const children = await graph(`/drives/${targetFolder.driveId}/items/${targetFolder.id}/children?$select=id,name,file&$top=200`);
+    return (children.value || []).filter(i => i.file && /\.xlsx$/i.test(i.name));
+  }
+  async function fetchCatalogArrayBuffer() {
+    const blob = await graph(`/drives/${targetFolder.driveId}/items/${catalogFile.id}/content`, "GET", null, "blob");
+    return await blob.arrayBuffer();
+  }
+
+  // =====================================================================
+  // CATALOG PARSING
+  // =====================================================================
+  let catalog = [];
+  function norm(h) { return String(h === null || h === undefined ? "" : h).trim().toLowerCase(); }
+  function parseCatalogWorkbook(wb) {
+    const sheetName = wb.SheetNames.find(n => n !== LOG_SHEET_NAME) || wb.SheetNames[0];
+    const ws = wb.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
+    if (!rows.length) throw new Error("The catalog sheet is empty.");
+    const headers = rows[0].map(norm);
+    let idIdx = headers.indexOf("id");
+    let codeIdx = headers.findIndex(h => h.includes("inventory") && h.includes("id"));
+    if (codeIdx === -1) codeIdx = headers.findIndex(h => h.includes("id") && h !== "id");
+    if (codeIdx === -1) codeIdx = idIdx;
+    let nameIdx = headers.findIndex(h => h.includes("name"));
+    let descIdx = headers.findIndex(h => h.includes("desc"));
+    if (idIdx === -1) idIdx = 0;
+    if (nameIdx === -1) nameIdx = 1;
+    if (descIdx === -1) descIdx = 2;
+    const out = [];
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      const code = String(r[codeIdx] === undefined ? "" : r[codeIdx]).trim();
+      if (!code) continue;
+      out.push({
+        id: String(r[idIdx] === undefined ? "" : r[idIdx]).trim(),
+        code,
+        name: String(r[nameIdx] === undefined ? "" : r[nameIdx]).trim(),
+        desc: String(r[descIdx] === undefined ? "" : r[descIdx]).trim(),
+      });
+    }
+    if (!out.length) throw new Error("No rows with an Inventory ID were found.");
+    return out;
+  }
+
+  async function loadCatalogFromFile() {
+    $("loadingMsg").textContent = "Loading catalog from OneDrive…";
+    $("loadingBox").style.display = "block";
+    $("pickerBox").style.display = "none";
+    $("mainScreen").style.display = "none";
+    try {
+      await ensureXLSX();
+      const buf = await fetchCatalogArrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      catalog = parseCatalogWorkbook(wb);
+      $("loadingBox").style.display = "none";
+      $("mainScreen").style.display = "block";
+      renderEntries();
+    } catch (e) {
+      $("loadingMsg").textContent = "Could not load the catalog: " + e.message;
+    }
+  }
+
+  async function pickCatalogFile() {
+    $("loadingMsg").textContent = "Looking for the catalog file…";
+    $("loadingBox").style.display = "block";
+    try {
+      await ensureTargetFolder();
+      const files = await listXlsxFiles();
+      if (!files.length) {
+        $("loadingMsg").textContent = 'No .xlsx file found in the "' + SUB_FOLDER_NAME + '" folder. Add your catalog file there and tap Reload.';
+        $("mainScreen").style.display = "none";
+        return;
+      }
+      let remembered = null;
+      try { remembered = localStorage.getItem(CATALOG_FILE_ID_KEY); } catch (e) { /* ignore */ }
+      const rememberedMatch = remembered && files.find(f => f.id === remembered);
+      if (rememberedMatch) { catalogFile = { id: rememberedMatch.id, name: rememberedMatch.name }; await loadCatalogFromFile(); return; }
+      if (files.length === 1) { catalogFile = { id: files[0].id, name: files[0].name }; try { localStorage.setItem(CATALOG_FILE_ID_KEY, catalogFile.id); } catch (e) { /* ignore */ } await loadCatalogFromFile(); return; }
+      $("loadingBox").style.display = "none";
+      $("pickerBox").style.display = "block";
+      $("pickerList").innerHTML = files.map((f, i) => '<button type="button" class="pickerRow" data-i="' + i + '">' + esc(f.name) + "</button>").join("");
+      $("pickerList").querySelectorAll(".pickerRow").forEach((btn, i) => {
+        btn.onclick = () => {
+          catalogFile = { id: files[i].id, name: files[i].name };
+          try { localStorage.setItem(CATALOG_FILE_ID_KEY, catalogFile.id); } catch (e) { /* ignore */ }
+          loadCatalogFromFile();
+        };
+      });
+    } catch (e) {
+      if (e.status === 401) { showSignInNeeded("Your sign-in expired. Please sign in again."); return; }
+      $("loadingMsg").textContent = "Could not reach OneDrive: " + e.message;
+    }
+  }
+  $("reloadCatalogBtn").onclick = e => { e.preventDefault(); pickCatalogFile(); };
+
+  // =====================================================================
+  // LOCAL ENTRIES (instant - no network wait per scan)
+  // =====================================================================
+  let entries = [];
+  let selected = null;
+
+  function loadEntries() {
+    try { const raw = localStorage.getItem(ENTRIES_KEY); if (raw) entries = JSON.parse(raw); } catch (e) { entries = []; }
+  }
+  function saveEntriesLocal() {
+    try { localStorage.setItem(ENTRIES_KEY, JSON.stringify(entries)); } catch (e) { /* storage unavailable - still usable this session */ }
+  }
+
+  function renderResults(term) {
+    const list = $("resultsList"), none = $("noResults");
+    if (!term) { list.style.display = "none"; none.style.display = "none"; list.innerHTML = ""; return; }
+    const t = term.toLowerCase();
+    const matches = [];
+    for (const row of catalog) {
+      if (row.code.toLowerCase().includes(t)) { matches.push(row); if (matches.length >= MAX_RESULTS) break; }
+    }
+    if (!matches.length) { list.style.display = "none"; none.style.display = "block"; return; }
+    none.style.display = "none";
+    list.style.display = "block";
+    list.innerHTML = matches.map((r, i) =>
+      '<div class="resultRow" data-i="' + i + '">' +
+      '<div class="code">' + esc(r.code) + '</div>' +
+      (r.name ? '<div class="name">' + esc(r.name) + '</div>' : '') +
+      (r.desc ? '<div class="desc">' + esc(r.desc) + '</div>' : '') +
+      '</div>'
+    ).join("");
+    list.querySelectorAll(".resultRow").forEach((el, i) => { el.onclick = () => selectCode(matches[i]); });
+  }
+  $("searchInput").oninput = e => renderResults(e.target.value.trim());
+
+  function selectCode(row) {
+    selected = row;
+    $("selCode").textContent = row.code;
+    $("selName").textContent = row.name || "";
+    $("selDesc").textContent = row.desc || "";
+    $("selectedCard").style.display = "block";
+    $("resultsList").style.display = "none";
+    $("noResults").style.display = "none";
+    $("searchInput").value = "";
+    $("qtyInput").focus();
+    updateSaveEnabled();
+  }
+  $("clearSelBtn").onclick = e => {
+    e.preventDefault();
+    selected = null;
+    $("selectedCard").style.display = "none";
+    $("searchInput").focus();
+    updateSaveEnabled();
+  };
+  $("qtyInput").oninput = updateSaveEnabled;
+  function updateSaveEnabled() {
+    const qty = $("qtyInput").value;
+    $("saveBtn").disabled = !(selected && qty !== "" && Number(qty) > 0);
+  }
+
+  function showToast(msg, isErr) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.className = isErr ? "err" : "";
+    t.style.display = "block";
+    clearTimeout(showToast._h);
+    showToast._h = setTimeout(() => { t.style.display = "none"; }, 1800);
+  }
+
+  $("qtyForm").onsubmit = e => {
+    e.preventDefault();
+    if (!selected) return;
+    const qty = $("qtyInput").value;
+    if (qty === "" || Number(qty) <= 0) return;
+    const buggy = $("buggyInput").value.trim();
+    entries.unshift({
+      timestamp: new Date().toISOString(), buggy,
+      id: selected.id, code: selected.code, name: selected.name, desc: selected.desc,
+      qty: Number(qty), synced: false,
+    });
+    saveEntriesLocal();
+    showToast("Saved " + selected.code + (buggy ? " → Buggy " + buggy : ""));
+    selected = null;
+    $("selectedCard").style.display = "none";
+    $("qtyInput").value = "";
+    $("searchInput").value = "";
+    $("searchInput").focus();
+    updateSaveEnabled();
+    renderEntries();
+  };
+
+  function renderEntries() {
+    $("entryCount").textContent = entries.length;
+    const pending = entries.filter(e => !e.synced).length;
+    $("syncStatus").textContent = entries.length
+      ? (pending ? pending + " not yet synced to OneDrive" : "All synced to OneDrive")
+      : "";
+    $("syncBtn").disabled = !pending;
+    const list = $("entryList");
+    if (!entries.length) { list.innerHTML = '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No entries yet.</div>'; return; }
+    list.innerHTML = entries.map((en, i) =>
+      '<div class="entryRow' + (en.synced ? "" : " pending") + '"><div class="info">' +
+      '<div class="code">' + esc(en.code) + (en.buggy ? " &middot; Buggy " + esc(en.buggy) : "") + "</div>" +
+      '<div class="meta">' + esc(en.name || "") + " &middot; Qty " + esc(en.qty) + "</div>" +
+      "</div>" +
+      '<button type="button" class="delBtn" data-i="' + i + '">Delete</button></div>'
+    ).join("");
+    list.querySelectorAll(".delBtn").forEach(btn => {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.i);
+        entries.splice(i, 1);
+        saveEntriesLocal();
+        renderEntries();
+      };
+    });
+  }
+
+  $("clearLogBtn").onclick = () => {
+    if (!entries.length) return;
+    const pending = entries.filter(e => !e.synced).length;
+    const msg = pending
+      ? "Delete all " + entries.length + " entries, including " + pending + " NOT yet synced to OneDrive? This can't be undone."
+      : "Delete all " + entries.length + " logged entries? This can't be undone.";
+    if (!confirm(msg)) return;
+    entries = [];
+    saveEntriesLocal();
+    renderEntries();
+  };
+
+  $("downloadBtn").onclick = () => {
+    if (!entries.length) { alert("No entries to download yet."); return; }
+    function csvField(v) { v = String(v === null || v === undefined ? "" : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    function csvRow(fields) { return fields.map(csvField).join(",") + "\r\n"; }
+    let csv = csvRow(["Timestamp", "Buggy", "Inventory ID", "Inventory Name", "Description", "Qty"]);
+    for (const en of entries.slice().reverse()) csv += csvRow([en.timestamp, en.buggy, en.code, en.name, en.desc, en.qty]);
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "buggy-material-log-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  // =====================================================================
+  // SYNC: append unsynced entries as rows in a "Buggy Log" sheet of the
+  // SAME workbook, re-reading it first so we don't clobber anyone else's
+  // concurrent edits, and never touching the original catalog sheet.
+  // =====================================================================
+  async function doSync() {
+    const unsynced = entries.filter(e => !e.synced);
+    if (!unsynced.length) return;
+    const btn = $("syncBtn");
+    btn.disabled = true; btn.textContent = "Syncing…";
+    try {
+      await ensureXLSX();
+      const buf = await fetchCatalogArrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      let rows;
+      const existingWs = wb.Sheets[LOG_SHEET_NAME];
+      if (existingWs) {
+        rows = XLSX.utils.sheet_to_json(existingWs, { header: 1, defval: "" });
+        if (!rows.length) rows = [LOG_SHEET_HEADER.slice()];
+      } else {
+        rows = [LOG_SHEET_HEADER.slice()];
+      }
+      for (const en of unsynced.slice().reverse()) {
+        rows.push([en.timestamp, en.buggy, en.code, en.name, en.desc, en.qty]);
+      }
+      const newWs = XLSX.utils.aoa_to_sheet(rows);
+      wb.Sheets[LOG_SHEET_NAME] = newWs;
+      if (!wb.SheetNames.includes(LOG_SHEET_NAME)) wb.SheetNames.push(LOG_SHEET_NAME);
+      const outArr = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+      const outBlob = new Blob([outArr], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      await graph(`/drives/${targetFolder.driveId}/items/${catalogFile.id}/content`, "PUT", outBlob);
+      unsynced.forEach(e => { e.synced = true; });
+      saveEntriesLocal();
+      renderEntries();
+      showToast("Synced " + unsynced.length + " entr" + (unsynced.length === 1 ? "y" : "ies") + " to OneDrive");
+    } catch (e) {
+      if (e.status === 401) {
+        if (await trySilent()) { btn.disabled = false; btn.textContent = "Sync to OneDrive"; return doSync(); }
+        showSignInNeeded("Your sign-in expired. Please sign in again.");
+        return;
+      }
+      showToast("Sync failed: " + e.message, true);
+    } finally {
+      const liveBtn = $("syncBtn");
+      if (liveBtn) { liveBtn.textContent = "Sync to OneDrive"; renderEntries(); }
+    }
+  }
+  $("syncBtn").onclick = doSync;
+
+  async function boot() {
+    const signedIn = await trySilent();
+    if (!signedIn) { showSignInNeeded("Sign in with your work Microsoft account to use Buggy Material Log."); return; }
+    $("src").textContent = "CONNECTED";
+    $("src").className = "badge live";
+    $("auth").style.display = "none";
+    loadEntries();
+    await pickCatalogFile();
+  }
+
+  boot();
+})();
+</script>
+</body></html>
