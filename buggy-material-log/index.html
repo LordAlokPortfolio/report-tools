@@ -63,8 +63,51 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .entryRow.pending .code::after{content:" (not synced)";font-weight:400;font-size:11px;color:#c47f17}
 .entryRow .delBtn{font-size:12px;color:#c0392b;border:1px solid #c0392b;background:#fff;border-radius:6px;padding:6px 10px}
 #reloadCatalogBtn{font-size:12px;color:#5b6b7c;text-align:center;display:block;margin-top:16px}
+#flipBtn{font-size:11px;padding:4px 9px;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;border-radius:12px;margin-right:8px}
+/* ===================== ZONE COUNT (back side) ===================== */
+#zoneScreen{display:none;position:fixed;inset:0;background:#f5f6f8;z-index:50;flex-direction:column}
+#zoneScreen.show{display:flex}
+#zoneTopBar{background:#1d2733;color:#fff;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14px}
+#zoneTopBar button{font-size:12px;padding:5px 10px;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;border-radius:10px}
+#zoneToolbar{background:#fff;border-bottom:1px solid #dde3ea;padding:8px;font-size:12px}
+#zoneTemplates,#zoneActions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.zTemplateBtn,#zoneActions button{font-size:12px;font-weight:700;padding:7px 9px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:7px}
+#zoneSearchWrap{display:flex;flex-direction:column;gap:6px}
+#zoneSearchInput{height:38px;padding:0 10px;font-size:14px;border:1px solid #9aa7b5;border-radius:7px}
+#zoneCatShortcuts{display:flex;flex-wrap:wrap;gap:5px}
+#zoneCatShortcuts button{font-size:11px;padding:4px 8px;border:1px solid #c8d0d9;background:#eef2f6;color:#1d2733;border-radius:10px}
+#zonePasteBox,#zoneNewBuggyBox{background:#fff;border-bottom:1px solid #dde3ea;padding:10px;font-size:13px}
+#zonePasteArea{width:100%;font-family:monospace;font-size:12px;border:1px solid #9aa7b5;border-radius:6px;padding:6px}
+#zoneNewBuggyBox .field{margin-bottom:8px}
+#zoneNewBuggyBox label{display:block;font-size:11px;font-weight:700;color:#5b6b7c;margin-bottom:3px}
+#zoneNewBuggyBox input{width:100%;height:38px;padding:0 8px;border:1px solid #9aa7b5;border-radius:6px;font-size:14px}
+#zNbResults .resultRow{padding:6px 8px;border:1px solid #eef2f6;border-radius:6px;margin-top:4px;font-size:12px}
+#zoneViewport{flex:1;position:relative;overflow:hidden;background:#eef1f4;touch-action:none}
+#zoneWorld{position:absolute;left:0;top:0;transform-origin:0 0}
+.zObj{position:absolute;border:2px solid #4a5a6a;border-radius:4px;background:#fff;box-sizing:border-box;cursor:grab;display:flex;flex-direction:column;overflow:hidden}
+.zObj.zone{background:rgba(79,172,254,.12);border-color:#1e5a96}
+.zObj.rack{background:rgba(142,68,173,.1);border-color:#8e44ad}
+.zObj.rackshelf{background:rgba(142,68,173,.05);border-color:#c39bd3;border-style:dashed}
+.zObj.line{background:repeating-linear-gradient(45deg,#f5f6f8,#f5f6f8 6px,#dde3ea 6px,#dde3ea 12px);border-color:#8a97a3}
+.zObj.buggy{background:#fff3e0;border-color:#c47f17;border-radius:0 0 14px 14px}
+.zObj.skid{background:#e8f5e9;border-color:#2e9e5b}
+.zObj.box{background:#e3f2fd;border-color:#1e5a96}
+.zObj.bag{background:#f3e5f5;border-color:#8e44ad;border-radius:50%}
+.zObj .zLabel{font-size:10px;font-weight:700;padding:2px 4px;color:#1d2733;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zObj.daily::after{content:"D";position:absolute;top:2px;right:3px;width:14px;height:14px;line-height:14px;text-align:center;font-size:9px;font-weight:700;background:#c47f17;color:#fff;border-radius:50%}
+.zObj.summary .zLabel{white-space:normal;font-size:11px;padding:6px}
+.zChildStrip{display:flex;flex-wrap:wrap;gap:2px;padding:2px;overflow:hidden}
+.zChildTile{font-size:8px;font-weight:700;background:#fff;border:1px solid #9aa7b5;border-radius:3px;padding:1px 3px;white-space:nowrap}
+#zonePropsPanel,#zoneSidePanel{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #9aa7b5;padding:12px;max-height:48%;overflow-y:auto;font-size:13px}
+#zonePropsPanel .field,#zoneSidePanel .field{margin-bottom:8px}
+#zonePropsPanel label{display:block;font-size:11px;font-weight:700;color:#5b6b7c;margin-bottom:3px}
+#zonePropsPanel input[type=text]{width:100%;height:36px;padding:0 8px;border:1px solid #9aa7b5;border-radius:6px}
+.zCloseBtn{position:absolute;top:8px;right:8px;font-size:12px;padding:4px 9px;border:1px solid #9aa7b5;background:#fff;border-radius:6px}
+.zTub{display:block;margin:0 auto}
+.zFillBar{background:#eef2f6;border:1px solid #9aa7b5;border-radius:4px;height:18px;position:relative;overflow:hidden;margin-top:6px}
+.zFillBar .zFillLevel{position:absolute;left:0;bottom:0;top:0;background:#4facfe}
 </style></head><body>
-<header><span>Buggy Material Log</span><span id="src" class="badge off">NOT CONNECTED</span></header>
+<header><span>Buggy Material Log</span><span><button type="button" id="flipBtn" style="display:none">Flip</button><span id="src" class="badge off">NOT CONNECTED</span></span></header>
 <div id="buildInfo">Build: v7</div>
 <div id="toast"></div>
 <div id="auth">
@@ -121,6 +164,58 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   <a href="#" id="reloadCatalogBtn">Reload catalog from OneDrive</a>
 </div>
 
+<div id="zoneScreen">
+  <div id="zoneTopBar">
+    <span>Zone Count - Stage 1 (map &amp; load)</span>
+    <button type="button" id="zoneLockBtn">Lock</button>
+  </div>
+  <div id="zoneToolbar">
+    <div id="zoneTemplates">
+      <button type="button" class="zTemplateBtn" data-type="zone">+ Zone</button>
+      <button type="button" class="zTemplateBtn" data-type="rack">+ Rack</button>
+      <button type="button" class="zTemplateBtn" data-type="line">+ Line</button>
+      <button type="button" class="zTemplateBtn" data-type="buggy">+ Buggy</button>
+      <button type="button" class="zTemplateBtn" data-type="skid">+ Skid</button>
+      <button type="button" class="zTemplateBtn" data-type="box">+ Box</button>
+      <button type="button" class="zTemplateBtn" data-type="bag">+ Bag</button>
+    </div>
+    <div id="zoneActions">
+      <button type="button" id="zonePasteBtn">Paste rows</button>
+      <button type="button" id="zoneNewBuggyBtn">New buggy</button>
+      <button type="button" id="zoneZoomOutBtn">Zoom -</button>
+      <button type="button" id="zoneZoomInBtn">Zoom +</button>
+    </div>
+    <div id="zoneSearchWrap">
+      <input type="text" id="zoneSearchInput" placeholder="Find location, code or category...">
+      <div id="zoneCatShortcuts"></div>
+    </div>
+  </div>
+
+  <div id="zonePasteBox" style="display:none">
+    <p>Paste rows copied from Excel: Buggy #, code, qty, unit (one per line, tab or comma separated).</p>
+    <textarea id="zonePasteArea" rows="6"></textarea>
+    <button type="button" id="zonePasteSubmit">Build buggies</button>
+    <button type="button" id="zonePasteCancel">Cancel</button>
+  </div>
+
+  <div id="zoneNewBuggyBox" style="display:none">
+    <div class="field"><label>Buggy #</label><input type="text" id="zNbNumber"></div>
+    <div class="field"><label>Code</label><input type="text" id="zNbSearch" placeholder="Type part of the inventory ID...">
+      <div id="zNbResults"></div>
+    </div>
+    <div class="field"><label>Qty</label><input type="number" id="zNbQty" step="any"></div>
+    <div class="field"><label>Photo of paperwork (optional)</label><input type="file" accept="image/*" capture="environment" id="zNbPhoto"></div>
+    <button type="button" id="zNbSave">Save new buggy</button>
+    <button type="button" id="zNbCancel">Cancel</button>
+  </div>
+
+  <div id="zoneViewport">
+    <div id="zoneWorld"></div>
+    <div id="zonePropsPanel" style="display:none"></div>
+    <div id="zoneSidePanel" style="display:none"></div>
+  </div>
+</div>
+
 <script>
 (function () {
   "use strict";
@@ -145,6 +240,35 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   const ENTRIES_KEY = "bmlEntries";
   const CATALOG_FILE_ID_KEY = "bmlCatalogFileId";
   const MAX_RESULTS = 30;
+
+  // =====================================================================
+  // ZONE COUNT (back side) constants
+  // =====================================================================
+  const COUNT_SHEETS_FOLDER_NAME = "COUNT SHEETS";
+  const RECEIVING_PHOTOS_FOLDER_NAME = "RECEIVING PHOTOS";
+  const LAYOUT_SHEET_NAME = "Layout";
+  // Beyond the columns asked for (ID..SizeNotes), CountDaily and HomeCodes
+  // are added here to hold the two per-location settings the spec also
+  // asks for ("Count daily" switch, a code's home location) - flagged to
+  // the user as an addition, not asked to remove them.
+  const LAYOUT_HEADER = ["ID", "Type", "Name", "ParentID", "X", "Y", "Width", "Height", "StackLevel", "Category", "SizeNotes", "CountDaily", "HomeCodes"];
+  const LOCATION_LOG_SHEET_NAME = "Location Log";
+  const LOCATION_LOG_HEADER = ["Timestamp", "Counter", "LocationID", "Code", "Name", "Qty", "Unit", "FillFraction", "EventType", "FirstValue", "FinalValue"];
+  // Empty = the back side is locked for everyone. To set your own key: open
+  // this page, open the browser console, and run:
+  //   crypto.subtle.digest("SHA-256", new TextEncoder().encode("your long phrase here"))
+  //     .then(b => console.log(Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join("")))
+  // then paste the printed hex string in below.
+  const ZONE_KEY_HASH = "";
+  const ZONE_UNLOCK_KEY = "bmlZoneUnlocked";
+  const ZONE_DEFAULT_SIZES = {
+    zone: { w: 300, h: 220 }, rack: { w: 160, h: 60 }, rackshelf: { w: 150, h: 30 },
+    line: { w: 400, h: 50 }, buggy: { w: 70, h: 50 }, skid: { w: 60, h: 60 },
+    box: { w: 30, h: 30 }, bag: { w: 24, h: 24 },
+  };
+  // A location is drawn collapsed into one summary label once the map is
+  // zoomed out past this scale - tweak here if it should kick in sooner/later.
+  const ZONE_SUMMARY_SCALE = 0.5;
 
   // =====================================================================
   // MICROSOFT SIGN-IN
@@ -227,17 +351,36 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   // This page never touches any other file or any sharing endpoint.
   // =====================================================================
   let topFolder = null, targetFolder = null, catalogFile = null; // catalogFile: {id, name}
-  async function graph(path, method, body, kind) {
+  // Zone Count's own two subfolders, inside the SAME BUGGY MATERIAL LOG
+  // folder - resolved/created only by ensureZoneFolders() below, by these
+  // exact fixed names, so the upload check two lines down can never be
+  // pointed at an arbitrary folder.
+  let countSheetsFolder = null, receivingPhotosFolder = null;
+  function isZoneFolderCreate(path, method, body) {
+    return method === "POST" && targetFolder &&
+      path === `/drives/${targetFolder.driveId}/items/${targetFolder.id}/children` &&
+      body && body.folder && (body.name === COUNT_SHEETS_FOLDER_NAME || body.name === RECEIVING_PHOTOS_FOLDER_NAME);
+  }
+  function isZoneFileUpload(path, method) {
+    if (method !== "PUT" || !path.endsWith(":/content")) return false;
+    for (const f of [countSheetsFolder, receivingPhotosFolder]) {
+      if (f && path.startsWith(`/drives/${f.driveId}/items/${f.id}:/`)) return true;
+    }
+    return false;
+  }
+  async function graph(path, method, body, kind, extraHeaders) {
     method = method || "GET";
     const isFolderCreate = method === "POST" && topFolder &&
       path === `/drives/${topFolder.driveId}/items/${topFolder.id}/children` &&
       body && body.folder && body.name === SUB_FOLDER_NAME;
     const isCatalogWrite = method === "PUT" && targetFolder && catalogFile &&
       path === `/drives/${targetFolder.driveId}/items/${catalogFile.id}/content`;
-    if (method !== "GET" && !isFolderCreate && !isCatalogWrite) {
-      throw new Error("Blocked: this page can only create its own folder and write to the one chosen catalog file.");
+    if (method !== "GET" && !isFolderCreate && !isCatalogWrite &&
+      !isZoneFolderCreate(path, method, body) && !isZoneFileUpload(path, method)) {
+      throw new Error("Blocked: this page can only create its own folders and write to its own known files.");
     }
     const headers = { Authorization: "Bearer " + token };
+    if (extraHeaders) Object.assign(headers, extraHeaders);
     let sendBody;
     if (body !== undefined && body !== null) {
       if (body instanceof Blob) { sendBody = body; headers["Content-Type"] = body.type || "application/octet-stream"; }
@@ -253,6 +396,28 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     if (res.status === 204) return null;
     if (kind === "blob") return res.blob();
     return res.json();
+  }
+  async function ensureZoneFolders() {
+    if (countSheetsFolder && receivingPhotosFolder) return;
+    await ensureTargetFolder();
+    let cs = await findChildFolder(targetFolder, COUNT_SHEETS_FOLDER_NAME);
+    if (!cs) {
+      const created = await graph(`/drives/${targetFolder.driveId}/items/${targetFolder.id}/children`, "POST",
+        { name: COUNT_SHEETS_FOLDER_NAME, folder: {}, "@microsoft.graph.conflictBehavior": "fail" });
+      cs = { id: created.id, driveId: targetFolder.driveId };
+    }
+    countSheetsFolder = cs;
+    let rp = await findChildFolder(targetFolder, RECEIVING_PHOTOS_FOLDER_NAME);
+    if (!rp) {
+      const created = await graph(`/drives/${targetFolder.driveId}/items/${targetFolder.id}/children`, "POST",
+        { name: RECEIVING_PHOTOS_FOLDER_NAME, folder: {}, "@microsoft.graph.conflictBehavior": "fail" });
+      rp = { id: created.id, driveId: targetFolder.driveId };
+    }
+    receivingPhotosFolder = rp;
+  }
+  async function uploadToZoneFolder(folder, filename, blob) {
+    const path = `/drives/${folder.driveId}/items/${folder.id}:/${encodeURIComponent(filename)}:/content`;
+    return graph(path, "PUT", blob);
   }
 
   async function findFolderByName(name) {
@@ -306,6 +471,9 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     let descIdx = headers.findIndex(h => h.includes("desc"));
     let uomIdx = headers.findIndex(h => h.includes("uom"));
     if (uomIdx === -1) uomIdx = headers.findIndex(h => h.includes("unit"));
+    // Used only by Zone Count's category shortcut buttons - harmless if the
+    // catalog has no such column (every row's category is just "" then).
+    const catIdx = headers.findIndex(h => h.includes("categor"));
     if (idIdx === -1) idIdx = 0;
     if (nameIdx === -1) nameIdx = 1;
     if (descIdx === -1) descIdx = 2;
@@ -320,6 +488,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
         name: String(r[nameIdx] === undefined ? "" : r[nameIdx]).trim(),
         desc: String(r[descIdx] === undefined ? "" : r[descIdx]).trim(),
         uom: uomIdx === -1 ? "" : String(r[uomIdx] === undefined ? "" : r[uomIdx]).trim(),
+        category: catIdx === -1 ? "" : String(r[catIdx] === undefined ? "" : r[catIdx]).trim(),
       });
     }
     if (!out.length) throw new Error("No rows with an Inventory ID were found.");
@@ -339,8 +508,10 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       applyRemoteRows(readLogSheetRows(wb));
       $("loadingBox").style.display = "none";
       $("mainScreen").style.display = "block";
+      $("flipBtn").style.display = "";
       renderEntries();
       startAutoRefresh();
+      renderCategoryShortcuts();
     } catch (e) {
       $("loadingMsg").textContent = "Could not load the catalog: " + e.message;
     }
@@ -740,6 +911,555 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     }
   }
   $("syncBtn").onclick = doSync;
+
+  // =====================================================================
+  // ZONE COUNT (back side) - Stage 1: map and data entry, no counting yet.
+  // =====================================================================
+  async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  function zoneUnlocked() {
+    try { return localStorage.getItem(ZONE_UNLOCK_KEY) === "1"; } catch (e) { return false; }
+  }
+  async function tryUnlockZone() {
+    if (!ZONE_KEY_HASH) { alert("The back side has no key set yet - ask whoever set up this tool."); return false; }
+    const entered = prompt("Enter the Zone Count key:");
+    if (entered === null) return false;
+    const hash = await sha256Hex(entered);
+    if (hash !== ZONE_KEY_HASH) { alert("Wrong key."); return false; }
+    try { localStorage.setItem(ZONE_UNLOCK_KEY, "1"); } catch (e) { /* ignore */ }
+    return true;
+  }
+  function lockZone() {
+    try { localStorage.removeItem(ZONE_UNLOCK_KEY); } catch (e) { /* ignore */ }
+    $("zoneScreen").classList.remove("show");
+  }
+  $("flipBtn").onclick = async () => {
+    if ($("zoneScreen").classList.contains("show")) { $("zoneScreen").classList.remove("show"); return; }
+    if (zoneUnlocked() || await tryUnlockZone()) {
+      $("zoneScreen").classList.add("show");
+      if (!zoneLoaded) await loadZoneData();
+      renderZoneMap();
+    }
+  };
+  $("zoneLockBtn").onclick = () => { lockZone(); };
+
+  // ---- data model -----------------------------------------------------
+  let layoutObjects = [];     // {id,type,name,parentId,x,y,w,h,stackLevel,category,sizeNotes,countDaily,homeCodes:[]}
+  let locationEvents = [];    // {timestamp,counter,locationId,code,name,qty,unit,fillFraction,eventType,firstValue,finalValue}
+  let zoneLoaded = false;
+  let zoneScale = 1, zonePanX = 20, zonePanY = 20;
+  let selectedObjId = null;
+
+  function newId(prefix) { return prefix + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  function readSheetRows(wb, sheetName, headerFallback) {
+    const ws = wb.Sheets[sheetName];
+    if (!ws) return [headerFallback.slice()];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+    return rows.length ? rows : [headerFallback.slice()];
+  }
+  function parseLayoutRows(rows) {
+    const out = [];
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r || !r[0]) continue;
+      out.push({
+        id: String(r[0]), type: String(r[1] || ""), name: String(r[2] || ""), parentId: String(r[3] || ""),
+        x: Number(r[4]) || 0, y: Number(r[5]) || 0, w: Number(r[6]) || 40, h: Number(r[7]) || 40,
+        stackLevel: Number(r[8]) || 0, category: String(r[9] || ""), sizeNotes: String(r[10] || ""),
+        countDaily: String(r[11] || "") === "Y",
+        homeCodes: String(r[12] || "").split(",").map(s => s.trim()).filter(Boolean),
+      });
+    }
+    return out;
+  }
+  function layoutObjectToRow(o) {
+    return [o.id, o.type, o.name, o.parentId || "", o.x, o.y, o.w, o.h, o.stackLevel || 0, o.category || "", o.sizeNotes || "",
+      o.countDaily ? "Y" : "", (o.homeCodes || []).join(",")];
+  }
+  function parseLocationLogRows(rows) {
+    const out = [];
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r || !r[2]) continue;
+      out.push({
+        timestamp: String(r[0] || ""), counter: String(r[1] || ""), locationId: String(r[2] || ""),
+        code: String(r[3] || ""), name: String(r[4] || ""), qty: Number(r[5]) || 0, unit: String(r[6] || ""),
+        fillFraction: r[7] === "" ? null : Number(r[7]), eventType: String(r[8] || ""),
+        firstValue: r[9] === "" ? null : Number(r[9]), finalValue: r[10] === "" ? null : Number(r[10]),
+      });
+    }
+    return out;
+  }
+  function locationEventToRow(e) {
+    return [e.timestamp, e.counter || "", e.locationId, e.code, e.name || "", e.qty, e.unit || "",
+      e.fillFraction === null || e.fillFraction === undefined ? "" : e.fillFraction, e.eventType,
+      e.firstValue === null || e.firstValue === undefined ? "" : e.firstValue,
+      e.finalValue === null || e.finalValue === undefined ? "" : e.finalValue];
+  }
+
+  async function loadZoneData() {
+    await ensureXLSX();
+    const buf = await fetchCatalogArrayBuffer();
+    const wb = XLSX.read(buf, { type: "array" });
+    layoutObjects = parseLayoutRows(readSheetRows(wb, LAYOUT_SHEET_NAME, LAYOUT_HEADER));
+    locationEvents = parseLocationLogRows(readSheetRows(wb, LOCATION_LOG_SHEET_NAME, LOCATION_LOG_HEADER));
+    zoneLoaded = true;
+  }
+
+  // Conflict-safe save: re-reads the file fresh, lets the caller apply its
+  // one pending change on TOP of that fresh data (never on top of this
+  // device's possibly-stale in-memory copy), then writes with If-Match so a
+  // concurrent save from someone else is detected (412) rather than
+  // silently overwritten - retries up to 3 times against a newly fresh
+  // read each time.
+  async function saveZoneData(applyMutation) {
+    await ensureXLSX();
+    let lastErr;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const meta = await graph(`/drives/${targetFolder.driveId}/items/${catalogFile.id}?$select=eTag`);
+      const buf = await fetchCatalogArrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      const layoutRows = readSheetRows(wb, LAYOUT_SHEET_NAME, LAYOUT_HEADER);
+      const logRows = readSheetRows(wb, LOCATION_LOG_SHEET_NAME, LOCATION_LOG_HEADER);
+      const result = applyMutation(layoutRows, logRows);
+      wb.Sheets[LAYOUT_SHEET_NAME] = XLSX.utils.aoa_to_sheet(result.layoutRows);
+      if (!wb.SheetNames.includes(LAYOUT_SHEET_NAME)) wb.SheetNames.push(LAYOUT_SHEET_NAME);
+      wb.Sheets[LOCATION_LOG_SHEET_NAME] = XLSX.utils.aoa_to_sheet(result.logRows);
+      if (!wb.SheetNames.includes(LOCATION_LOG_SHEET_NAME)) wb.SheetNames.push(LOCATION_LOG_SHEET_NAME);
+      const outArr = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+      const outBlob = new Blob([outArr], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      try {
+        await graph(`/drives/${targetFolder.driveId}/items/${catalogFile.id}/content`, "PUT", outBlob, null, { "if-match": meta.eTag });
+        // Re-parsing into fresh objects makes everything currently rendered
+        // (and whatever a user's mid-drag closure was holding onto) stale by
+        // reference, even though the ids still match - always re-render right
+        // after so the DOM/drag handlers rebind to the data that's now the
+        // source of truth, instead of silently mutating an orphaned copy.
+        layoutObjects = parseLayoutRows(result.layoutRows);
+        locationEvents = parseLocationLogRows(result.logRows);
+        renderZoneMap();
+        return;
+      } catch (e) {
+        lastErr = e;
+        if (e.status === 412) continue; // someone else saved in between - retry against fresh data
+        throw e;
+      }
+    }
+    throw lastErr || new Error("Could not save after 3 attempts.");
+  }
+
+  function upsertLayoutRows(layoutRows, objs) {
+    for (const obj of objs) {
+      const idx = layoutRows.findIndex((r, i) => i > 0 && String(r[0]) === obj.id);
+      const row = layoutObjectToRow(obj);
+      if (idx === -1) layoutRows.push(row); else layoutRows[idx] = row;
+    }
+    return layoutRows;
+  }
+  async function saveLayoutObjects(objs) {
+    await saveZoneData((layoutRows, logRows) => ({ layoutRows: upsertLayoutRows(layoutRows, objs), logRows }));
+  }
+  async function appendLocationEvents(events) {
+    await saveZoneData((layoutRows, logRows) => {
+      for (const e of events) logRows.push(locationEventToRow(e));
+      return { layoutRows, logRows };
+    });
+  }
+
+  // ---- creating objects -------------------------------------------------
+  function createLayoutObject(type, overrides) {
+    const d = ZONE_DEFAULT_SIZES[type] || { w: 60, h: 60 };
+    const n = layoutObjects.filter(o => o.type === type).length + 1;
+    return Object.assign({
+      id: newId(type), type, name: type.toUpperCase() + " " + n, parentId: "",
+      x: 20, y: 20, w: d.w, h: d.h, stackLevel: 0, category: "", sizeNotes: "",
+      countDaily: false, homeCodes: [],
+    }, overrides || {});
+  }
+  function createRackWithShelves(shelfCount, overrides) {
+    const rack = createLayoutObject("rack", Object.assign({ h: ZONE_DEFAULT_SIZES.rackshelf.h * shelfCount + 10 }, overrides));
+    const shelves = [];
+    for (let i = 0; i < shelfCount; i++) {
+      shelves.push(createLayoutObject("rackshelf", {
+        parentId: rack.id, stackLevel: i + 1, name: rack.name + " - Shelf " + (i + 1),
+        x: rack.x + 5, y: rack.y + 5 + i * ZONE_DEFAULT_SIZES.rackshelf.h, w: rack.w - 10, h: ZONE_DEFAULT_SIZES.rackshelf.h - 4,
+      }));
+    }
+    return [rack, ...shelves];
+  }
+
+  $("zoneScreen").querySelectorAll(".zTemplateBtn").forEach(btn => {
+    btn.onclick = async () => {
+      const type = btn.dataset.type;
+      let objs;
+      if (type === "rack") {
+        const n = parseInt(prompt("How many shelf levels on this rack?", "4"), 10) || 4;
+        objs = createRackWithShelves(n, {});
+      } else {
+        objs = [createLayoutObject(type, {})];
+      }
+      layoutObjects.push(...objs);
+      renderZoneMap();
+      try { await saveLayoutObjects(objs); showToast(objs[0].name + " added"); }
+      catch (e) { showToast("Could not save: " + e.message, true); }
+    };
+  });
+
+  // ---- rendering / pan & zoom / drag & stack ----------------------------
+  function childrenOf(id) { return layoutObjects.filter(o => o.parentId === id); }
+  function topLevelObjects() { return layoutObjects.filter(o => !o.parentId || !layoutObjects.some(p => p.id === o.parentId)); }
+  function latestEventsByLocation(locationId) {
+    const byCode = new Map();
+    for (const e of locationEvents) {
+      if (e.locationId !== locationId) continue;
+      const prev = byCode.get(e.code);
+      if (!prev || e.timestamp > prev.timestamp) byCode.set(e.code, e);
+    }
+    return Array.from(byCode.values()).filter(e => e.eventType !== "ZERO" && e.qty > 0);
+  }
+  function countsUnder(id) {
+    let buggies = 0; const codes = new Set();
+    const stack = [id];
+    while (stack.length) {
+      const cur = stack.pop();
+      for (const child of childrenOf(cur)) {
+        if (child.type === "buggy") buggies++;
+        stack.push(child.id);
+      }
+      for (const ev of latestEventsByLocation(cur)) codes.add(ev.code);
+    }
+    return { buggies, codes: codes.size };
+  }
+  function applyZoneTransform() {
+    $("zoneWorld").style.transform = "translate(" + zonePanX + "px," + zonePanY + "px) scale(" + zoneScale + ")";
+  }
+  $("zoneZoomInBtn").onclick = () => { zoneScale = Math.min(3, zoneScale * 1.25); applyZoneTransform(); renderZoneMap(); };
+  $("zoneZoomOutBtn").onclick = () => { zoneScale = Math.max(0.15, zoneScale / 1.25); applyZoneTransform(); renderZoneMap(); };
+
+  function renderZoneMap() {
+    const world = $("zoneWorld");
+    world.innerHTML = "";
+    const collapsed = zoneScale < ZONE_SUMMARY_SCALE;
+    for (const obj of topLevelObjects()) {
+      world.appendChild(renderObjEl(obj, collapsed && obj.type === "zone"));
+    }
+    applyZoneTransform();
+  }
+  function renderObjEl(obj, summarize) {
+    const el = document.createElement("div");
+    el.className = "zObj " + obj.type + (obj.countDaily ? " daily" : "") + (summarize ? " summary" : "");
+    el.style.left = obj.x + "px"; el.style.top = obj.y + "px"; el.style.width = obj.w + "px"; el.style.height = obj.h + "px";
+    el.dataset.id = obj.id;
+    if (summarize) {
+      const c = countsUnder(obj.id);
+      el.innerHTML = '<div class="zLabel">' + esc(obj.name) + ": " + c.buggies + " buggies, " + c.codes + " codes</div>";
+    } else {
+      el.innerHTML = '<div class="zLabel">' + esc(obj.name) + "</div>";
+      const kids = childrenOf(obj.id).filter(k => k.type !== "rackshelf");
+      if (kids.length && obj.type !== "rack") {
+        const strip = document.createElement("div");
+        strip.className = "zChildStrip";
+        kids.forEach(k => {
+          const tile = document.createElement("span");
+          tile.className = "zChildTile"; tile.textContent = k.name; tile.dataset.id = k.id;
+          tile.onclick = (ev) => { ev.stopPropagation(); selectObject(k.id); };
+          strip.appendChild(tile);
+        });
+        el.appendChild(strip);
+      }
+      if (obj.type === "rack") {
+        for (const shelf of childrenOf(obj.id)) {
+          const shelfEl = renderObjEl(shelf, false);
+          el.appendChild(shelfEl);
+        }
+      }
+    }
+    wireObjDrag(el, obj);
+    return el;
+  }
+
+  function containerAccepts(containerType, childType) {
+    if (containerType === "zone") return ["rack", "line", "buggy", "skid"].includes(childType);
+    if (containerType === "rackshelf") return ["buggy", "skid", "box", "bag"].includes(childType);
+    if (containerType === "buggy" || containerType === "skid") return ["box", "bag"].includes(childType);
+    return false;
+  }
+  function wireObjDrag(el, obj) {
+    let dragging = false, startX = 0, startY = 0, origX = obj.x, origY = obj.y, moved = false;
+    el.addEventListener("pointerdown", (ev) => {
+      ev.stopPropagation();
+      if (obj.type === "rackshelf") return; // shelves are fixed to their rack
+      dragging = true; moved = false;
+      startX = ev.clientX; startY = ev.clientY; origX = obj.x; origY = obj.y;
+      el.setPointerCapture(ev.pointerId);
+    });
+    el.addEventListener("pointermove", (ev) => {
+      if (!dragging) return;
+      const dx = (ev.clientX - startX) / zoneScale, dy = (ev.clientY - startY) / zoneScale;
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
+      obj.x = origX + dx; obj.y = origY + dy;
+      el.style.left = obj.x + "px"; el.style.top = obj.y + "px";
+    });
+    el.addEventListener("pointerup", async (ev) => {
+      if (!dragging) return;
+      dragging = false;
+      if (!moved) { selectObject(obj.id); return; }
+      // Dropped onto another top-level object that accepts this type -> stack
+      // it. Hit-tests against the actual rendered element's own bounding box
+      // (real screen coordinates), not recomputed x/y*scale+pan math, which
+      // was wrong by however far the viewport sits down the page.
+      const target = topLevelObjects().find(o => {
+        if (o.id === obj.id || !containerAccepts(o.type, obj.type)) return false;
+        const targetEl = $("zoneWorld").querySelector('.zObj[data-id="' + o.id + '"]');
+        if (!targetEl) return false;
+        const r = targetEl.getBoundingClientRect();
+        return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+      });
+      if (target) {
+        obj.parentId = target.id;
+        obj.stackLevel = childrenOf(target.id).length;
+      }
+      renderZoneMap();
+      try { await saveLayoutObjects([obj]); }
+      catch (e) { showToast("Could not save position: " + e.message, true); }
+    });
+  }
+  // Background pan (drag on empty viewport, not on an object).
+  (function wireBackgroundPan() {
+    const vp = $("zoneViewport");
+    let panning = false, startX = 0, startY = 0, origX = zonePanX, origY = zonePanY;
+    vp.addEventListener("pointerdown", (ev) => {
+      if (ev.target !== vp && ev.target.id !== "zoneWorld") return;
+      panning = true; startX = ev.clientX; startY = ev.clientY; origX = zonePanX; origY = zonePanY;
+    });
+    vp.addEventListener("pointermove", (ev) => {
+      if (!panning) return;
+      zonePanX = origX + (ev.clientX - startX); zonePanY = origY + (ev.clientY - startY);
+      applyZoneTransform();
+    });
+    window.addEventListener("pointerup", () => { panning = false; });
+    vp.addEventListener("wheel", (ev) => {
+      ev.preventDefault();
+      zoneScale = Math.max(0.15, Math.min(3, zoneScale * (ev.deltaY < 0 ? 1.1 : 0.9)));
+      applyZoneTransform(); renderZoneMap();
+    }, { passive: false });
+  })();
+
+  // ---- select / props / side view ---------------------------------------
+  // Properties and side-view used to be two separate bottom-docked panels,
+  // which overlapped and covered each other's buttons - they're one panel
+  // now, props first then the side view appended below it.
+  function selectObject(id) {
+    selectedObjId = id;
+    renderPropsPanel();
+  }
+  function renderPropsPanel() {
+    const panel = $("zonePropsPanel");
+    const obj = layoutObjects.find(o => o.id === selectedObjId);
+    if (!obj) { panel.style.display = "none"; return; }
+    panel.style.display = "block";
+    const codesHere = latestEventsByLocation(obj.id);
+    panel.innerHTML = '<button type="button" class="zCloseBtn" id="zPropsClose">Close</button>' +
+      '<div class="field"><label>Name</label><input type="text" id="zPropsName" value="' + esc(obj.name) + '"></div>' +
+      '<div class="field"><label><input type="checkbox" id="zPropsDaily"' + (obj.countDaily ? " checked" : "") + '> Count daily</label></div>' +
+      (codesHere.length ? '<div class="field"><label>Home location for:</label>' +
+        codesHere.map(e => '<label style="display:block"><input type="checkbox" class="zHomeCode" data-code="' + esc(e.code) + '"' +
+          (obj.homeCodes.includes(e.code) ? " checked" : "") + '> ' + esc(e.code) + " (" + e.qty + " " + esc(e.unit) + ")</label>").join("") +
+        "</div>" : "") +
+      '<button type="button" id="zPropsSave">Save</button>' +
+      '<div style="margin-top:10px;border-top:1px solid #dde3ea;padding-top:10px">' + sideViewHtml(obj) + "</div>";
+    $("zPropsClose").onclick = () => { selectedObjId = null; panel.style.display = "none"; };
+    $("zPropsSave").onclick = async () => {
+      obj.name = $("zPropsName").value.trim() || obj.name;
+      obj.countDaily = $("zPropsDaily").checked;
+      obj.homeCodes = Array.from(panel.querySelectorAll(".zHomeCode:checked")).map(c => c.dataset.code);
+      renderZoneMap();
+      try { await saveLayoutObjects([obj]); showToast("Saved"); }
+      catch (e) { showToast("Could not save: " + e.message, true); }
+    };
+  }
+  function sideViewHtml(obj) {
+    if (obj.type !== "buggy" && obj.type !== "rack" && obj.type !== "skid") return "";
+    const codesHere = latestEventsByLocation(obj.id);
+    if (obj.type === "rack") {
+      return childrenOf(obj.id).map(shelf => {
+        const shelfCodes = latestEventsByLocation(shelf.id);
+        return '<div style="margin-bottom:6px"><b>' + esc(shelf.name) + "</b>: " +
+          (shelfCodes.length ? shelfCodes.map(e => esc(e.code) + " (" + e.qty + " " + esc(e.unit) + ")").join(", ") : "empty") + "</div>";
+      }).join("") || "<div>No shelves.</div>";
+    }
+    // Buggy / skid: a simple U-shaped tub with bagged codes as circles, or
+    // a fill bar for loose material.
+    const bagged = codesHere.filter(e => /bag/i.test(e.unit));
+    const loose = codesHere.filter(e => !/bag/i.test(e.unit));
+    let svg = '<svg class="zTub" width="160" height="70" viewBox="0 0 160 70">' +
+      '<path d="M10 10 L10 55 Q10 65 20 65 L140 65 Q150 65 150 55 L150 10" fill="none" stroke="#c47f17" stroke-width="3"/>';
+    bagged.forEach((e, i) => {
+      const cx = 25 + (i % 6) * 20;
+      svg += '<circle cx="' + cx + '" cy="50" r="7" fill="#8e44ad"/>';
+    });
+    svg += "</svg>";
+    return svg +
+      (bagged.length ? "<div>" + bagged.map(e => esc(e.code) + " x" + e.qty).join(", ") + "</div>" : "") +
+      (loose.length ? loose.map(e => {
+        const pct = e.fillFraction !== null ? Math.round(e.fillFraction * 100) : null;
+        return '<div>' + esc(e.code) + ": " + e.qty + " " + esc(e.unit) +
+          (pct !== null ? '<div class="zFillBar"><div class="zFillLevel" style="width:' + pct + '%"></div></div>' : "") + "</div>";
+      }).join("") : "") +
+      (!bagged.length && !loose.length ? "<div>Nothing logged here yet.</div>" : "");
+  }
+
+  // ---- paste-to-build -----------------------------------------------------
+  $("zonePasteBtn").onclick = () => { $("zonePasteBox").style.display = "block"; };
+  $("zonePasteCancel").onclick = () => { $("zonePasteBox").style.display = "none"; $("zonePasteArea").value = ""; };
+  $("zonePasteSubmit").onclick = async () => {
+    const text = $("zonePasteArea").value.trim();
+    if (!text) return;
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const byBuggy = new Map(); // buggyNum -> [{code,qty,unit}]
+    for (const line of lines) {
+      const parts = line.split(/\t|,/).map(p => p.trim());
+      const [buggy, code, qty, unit] = parts;
+      if (!buggy || !code) continue;
+      if (!byBuggy.has(buggy)) byBuggy.set(buggy, []);
+      byBuggy.get(buggy).push({ code, qty: Number(qty) || 0, unit: unit || "" });
+    }
+    if (!byBuggy.size) { showToast("Could not read any rows - check Buggy#, code, qty, unit.", true); return; }
+    // Pasting the same file again (e.g. once more buggies have real
+    // locations) must never duplicate a buggy that's already on the map,
+    // and must never move one you've already dragged into its real spot -
+    // only brand-new buggy numbers get a new box, placed in a staging row
+    // below everything already on the map so it can't land on top of
+    // anything you've arranged.
+    const origin = nextStagingOrigin();
+    const newObjs = []; const newEvents = []; const cols = 8;
+    let i = 0, reused = 0;
+    for (const [buggyNum, items] of byBuggy) {
+      const name = "Buggy " + buggyNum;
+      let obj = layoutObjects.find(o => o.type === "buggy" && o.name === name);
+      if (!obj) {
+        const d = ZONE_DEFAULT_SIZES.buggy;
+        const x = origin.x + (i % cols) * (d.w + 15), y = origin.y + Math.floor(i / cols) * (d.h + 15);
+        obj = createLayoutObject("buggy", { name, x, y });
+        newObjs.push(obj);
+        i++;
+      } else {
+        reused++;
+      }
+      for (const it of items) {
+        const catalogRow = catalog.find(c => c.code === it.code);
+        newEvents.push({
+          timestamp: new Date().toISOString(), counter: "", locationId: obj.id, code: it.code,
+          name: catalogRow ? catalogRow.name : "", qty: it.qty, unit: it.unit, fillFraction: null, eventType: "ADDED",
+          firstValue: null, finalValue: null,
+        });
+      }
+    }
+    layoutObjects.push(...newObjs);
+    locationEvents.push(...newEvents);
+    renderZoneMap();
+    $("zonePasteBox").style.display = "none"; $("zonePasteArea").value = "";
+    try {
+      await saveZoneData((layoutRows, logRows) => {
+        upsertLayoutRows(layoutRows, newObjs);
+        for (const e of newEvents) logRows.push(locationEventToRow(e));
+        return { layoutRows, logRows };
+      });
+      showToast("Built " + newObjs.length + " new buggies" + (reused ? " (" + reused + " already on the map, just updated)" : ""));
+    } catch (e) { showToast("Could not save: " + e.message, true); }
+  };
+
+  // ---- receiving quick-build ----------------------------------------------
+  let zNbSelected = null;
+  $("zoneNewBuggyBtn").onclick = () => { $("zoneNewBuggyBox").style.display = "block"; };
+  $("zNbCancel").onclick = () => {
+    $("zoneNewBuggyBox").style.display = "none";
+    $("zNbNumber").value = ""; $("zNbQty").value = ""; $("zNbSearch").value = ""; $("zNbResults").innerHTML = "";
+    $("zNbPhoto").value = ""; zNbSelected = null;
+  };
+  $("zNbSearch").oninput = () => {
+    const t = $("zNbSearch").value.trim().toLowerCase();
+    const results = $("zNbResults");
+    if (!t) { results.innerHTML = ""; return; }
+    const matches = catalog.filter(c => c.code.toLowerCase().includes(t)).slice(0, 15);
+    results.innerHTML = matches.map((c, i) => '<div class="resultRow" data-i="' + i + '">' + esc(c.code) + (c.name ? " - " + esc(c.name) : "") + "</div>").join("");
+    results.querySelectorAll(".resultRow").forEach((el, i) => el.onclick = () => {
+      zNbSelected = matches[i]; $("zNbSearch").value = matches[i].code; results.innerHTML = "";
+    });
+  };
+  async function uniquePhotoName(buggyNum) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    return "Buggy " + buggyNum + " - " + stamp + ".jpg";
+  }
+  $("zNbSave").onclick = async () => {
+    const buggyNum = $("zNbNumber").value.trim();
+    const qty = Number($("zNbQty").value) || 0;
+    if (!buggyNum || !zNbSelected || !qty) { showToast("Enter a buggy #, pick a code, and a qty.", true); return; }
+    const origin = nextStagingOrigin();
+    const obj = createLayoutObject("buggy", { name: "Buggy " + buggyNum, x: origin.x, y: origin.y });
+    const event = {
+      timestamp: new Date().toISOString(), counter: "", locationId: obj.id, code: zNbSelected.code,
+      name: zNbSelected.name, qty, unit: zNbSelected.uom || "", fillFraction: null, eventType: "ADDED",
+      firstValue: null, finalValue: null,
+    };
+    layoutObjects.push(obj); locationEvents.push(event);
+    renderZoneMap();
+    const photoFile = $("zNbPhoto").files && $("zNbPhoto").files[0];
+    try {
+      await saveZoneData((layoutRows, logRows) => {
+        upsertLayoutRows(layoutRows, [obj]);
+        logRows.push(locationEventToRow(event));
+        return { layoutRows, logRows };
+      });
+      if (photoFile) {
+        await ensureZoneFolders();
+        const name = await uniquePhotoName(buggyNum);
+        await uploadToZoneFolder(receivingPhotosFolder, name, photoFile);
+      }
+      showToast("New buggy saved - drag it to its real spot on the map.");
+    } catch (e) { showToast("Could not save: " + e.message, true); }
+    $("zNbCancel").onclick();
+  };
+
+  // ---- find fast ------------------------------------------------------
+  // A safe spot to drop a brand-new object: below everything already on the
+  // map, so it can never land on top of (and hide behind) something you've
+  // already dragged into its real position.
+  function nextStagingOrigin() {
+    const existing = topLevelObjects();
+    if (!existing.length) return { x: 20, y: 20 };
+    const maxY = Math.max(...existing.map(o => o.y + o.h));
+    return { x: 20, y: maxY + 30 };
+  }
+  function centerOn(obj) {
+    zoneScale = 1.2;
+    const vp = $("zoneViewport");
+    zonePanX = vp.clientWidth / 2 - (obj.x + obj.w / 2) * zoneScale;
+    zonePanY = vp.clientHeight / 2 - (obj.y + obj.h / 2) * zoneScale;
+    applyZoneTransform(); renderZoneMap();
+  }
+  $("zoneSearchInput").oninput = () => {
+    const t = $("zoneSearchInput").value.trim().toLowerCase();
+    if (!t) return;
+    let match = layoutObjects.find(o => o.name.toLowerCase().includes(t));
+    if (!match) {
+      const ev = locationEvents.find(e => e.code.toLowerCase().includes(t));
+      if (ev) match = layoutObjects.find(o => o.id === ev.locationId);
+    }
+    if (!match) match = layoutObjects.find(o => o.category.toLowerCase().includes(t));
+    if (match) { selectObject(match.id); centerOn(match); }
+  };
+  function renderCategoryShortcuts() {
+    const cats = Array.from(new Set(catalog.map(c => c.category).filter(Boolean)));
+    $("zoneCatShortcuts").innerHTML = cats.map(c => '<button type="button" data-cat="' + esc(c) + '">' + esc(c) + "</button>").join("");
+    $("zoneCatShortcuts").querySelectorAll("button").forEach(btn => btn.onclick = () => {
+      $("zoneSearchInput").value = btn.dataset.cat;
+      $("zoneSearchInput").dispatchEvent(new Event("input"));
+    });
+  }
 
   async function boot() {
     const signedIn = await trySilent();
