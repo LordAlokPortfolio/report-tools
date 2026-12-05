@@ -98,8 +98,27 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .zObj.summary .zLabel{white-space:normal;font-size:11px;padding:6px}
 .zChildStrip{display:flex;flex-wrap:wrap;gap:2px;padding:2px;overflow:hidden}
 .zChildTile{font-size:8px;font-weight:700;background:#fff;border:1px solid #9aa7b5;border-radius:3px;padding:1px 3px;white-space:nowrap}
-#zonePropsPanel,#zoneSidePanel{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #9aa7b5;padding:12px;max-height:48%;overflow-y:auto;font-size:13px}
-#zonePropsPanel .field,#zoneSidePanel .field{margin-bottom:8px}
+#zonePropsPanel,#zoneCountPanel{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #9aa7b5;padding:12px;max-height:48%;overflow-y:auto;font-size:13px}
+#zonePropsPanel .field,#zoneCountPanel .field{margin-bottom:8px}
+#zoneCounterBox{background:#fff;border-bottom:1px solid #dde3ea;padding:10px;font-size:13px}
+#zoneCounterNames{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#zoneCounterNames button{font-size:13px;font-weight:700;padding:8px 12px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:7px}
+#zoneCounterNames button.active{background:#1d2733;color:#fff}
+#zoneCounterLabel{font-size:11px;font-weight:400;opacity:.8;margin-left:8px}
+#zoneScreen.counting .zEditOnly{display:none}
+#zoneModeBtn.active{background:#2e9e5b;border-color:#2e9e5b}
+.zObj.zStatusGreen{box-shadow:inset 0 0 0 3px #2e9e5b}
+.zObj.zStatusOrange{box-shadow:inset 0 0 0 3px #c47f17}
+.zObj.zStatusGrey{box-shadow:inset 0 0 0 3px #8a97a3}
+.zObj .zNeedsBadge{position:absolute;top:2px;left:3px;width:14px;height:14px;line-height:14px;text-align:center;font-size:10px;font-weight:700;background:#c47f17;color:#fff;border-radius:50%}
+.zCountQShape{width:50px;height:50px;border:3px solid #4a5a6a;border-radius:8px;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;text-align:center;background:#eef2f6}
+.zFillSlider{display:flex;gap:3px;margin:8px 0}
+.zFillSlider button{flex:1;height:36px;border:1px solid #9aa7b5;background:#eef2f6;border-radius:5px;font-size:12px;font-weight:700}
+.zFillSlider button.filled{background:#4facfe;color:#fff}
+.zCountRow{display:flex;gap:8px;margin-top:8px}
+.zCountRow button{flex:1;font-size:13px;font-weight:700;padding:10px;border:1px solid #9aa7b5;background:#fff;border-radius:7px}
+.zCountRow button.primary{background:#2e9e5b;color:#fff;border-color:#2e9e5b}
+.zCountRow button.danger{background:#fff;color:#c0392b;border-color:#c0392b}
 #zonePropsPanel label{display:block;font-size:11px;font-weight:700;color:#5b6b7c;margin-bottom:3px}
 #zonePropsPanel input[type=text]{width:100%;height:36px;padding:0 8px;border:1px solid #9aa7b5;border-radius:6px}
 .zCloseBtn{position:absolute;top:8px;right:8px;font-size:12px;padding:4px 9px;border:1px solid #9aa7b5;background:#fff;border-radius:6px}
@@ -108,7 +127,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .zFillBar .zFillLevel{position:absolute;left:0;bottom:0;top:0;background:#4facfe}
 </style></head><body>
 <header><span>Buggy Material Log</span><span><button type="button" id="flipBtn" style="display:none">Flip</button><span id="src" class="badge off">NOT CONNECTED</span></span></header>
-<div id="buildInfo">Build: v7</div>
+<div id="buildInfo">Build: v8</div>
 <div id="toast"></div>
 <div id="auth">
   <div id="status">Loading...</div>
@@ -166,11 +185,14 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 
 <div id="zoneScreen">
   <div id="zoneTopBar">
-    <span>Zone Count - Stage 1 (map &amp; load)</span>
-    <button type="button" id="zoneLockBtn">Lock</button>
+    <span>Zone Count<span id="zoneCounterLabel"></span></span>
+    <span>
+      <button type="button" id="zoneModeBtn">Start counting</button>
+      <button type="button" id="zoneLockBtn">Lock</button>
+    </span>
   </div>
   <div id="zoneToolbar">
-    <div id="zoneTemplates">
+    <div id="zoneTemplates" class="zEditOnly">
       <button type="button" class="zTemplateBtn" data-type="zone">+ Zone</button>
       <button type="button" class="zTemplateBtn" data-type="rack">+ Rack</button>
       <button type="button" class="zTemplateBtn" data-type="line">+ Line</button>
@@ -180,8 +202,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       <button type="button" class="zTemplateBtn" data-type="bag">+ Bag</button>
     </div>
     <div id="zoneActions">
-      <button type="button" id="zonePasteBtn">Paste rows</button>
-      <button type="button" id="zoneNewBuggyBtn">New buggy</button>
+      <button type="button" id="zonePasteBtn" class="zEditOnly">Paste rows</button>
+      <button type="button" id="zoneNewBuggyBtn" class="zEditOnly">New buggy</button>
       <button type="button" id="zoneZoomOutBtn">Zoom -</button>
       <button type="button" id="zoneZoomInBtn">Zoom +</button>
     </div>
@@ -189,6 +211,13 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       <input type="text" id="zoneSearchInput" placeholder="Find location, code or category...">
       <div id="zoneCatShortcuts"></div>
     </div>
+  </div>
+
+  <div id="zoneCounterBox" style="display:none">
+    <p>Who's counting?</p>
+    <div id="zoneCounterNames"></div>
+    <div class="field"><label>Other</label><input type="text" id="zoneCounterOther" placeholder="Type a name"></div>
+    <button type="button" id="zoneCounterSave">Start</button>
   </div>
 
   <div id="zonePasteBox" style="display:none">
@@ -212,7 +241,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   <div id="zoneViewport">
     <div id="zoneWorld"></div>
     <div id="zonePropsPanel" style="display:none"></div>
-    <div id="zoneSidePanel" style="display:none"></div>
+    <div id="zoneCountPanel" style="display:none"></div>
   </div>
 </div>
 
@@ -251,9 +280,20 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   // are added here to hold the two per-location settings the spec also
   // asks for ("Count daily" switch, a code's home location) - flagged to
   // the user as an addition, not asked to remove them.
-  const LAYOUT_HEADER = ["ID", "Type", "Name", "ParentID", "X", "Y", "Width", "Height", "StackLevel", "Category", "SizeNotes", "CountDaily", "HomeCodes"];
+  // FullQty (added here, same reasoning as CountDaily/HomeCodes above) is
+  // "qty when this buggy/skid is completely full" - lets Stage 2's fill
+  // slider turn a dragged fraction into a qty for loose material.
+  const LAYOUT_HEADER = ["ID", "Type", "Name", "ParentID", "X", "Y", "Width", "Height", "StackLevel", "Category", "SizeNotes", "CountDaily", "HomeCodes", "FullQty"];
   const LOCATION_LOG_SHEET_NAME = "Location Log";
   const LOCATION_LOG_HEADER = ["Timestamp", "Counter", "LocationID", "Code", "Name", "Qty", "Unit", "FillFraction", "EventType", "FirstValue", "FinalValue"];
+  const NEEDS_CODE_SHEET_NAME = "Needs Code";
+  const NEEDS_CODE_HEADER = ["Timestamp", "Counter", "LocationID", "TypedText", "Qty", "Unit", "Resolved", "ResolvedCode"];
+  const NEEDS_REVIEW_SHEET_NAME = "Needs Review";
+  const NEEDS_REVIEW_HEADER = ["Timestamp", "Counter", "LocationID", "Code", "Name", "FirstValue", "FinalValue", "Unit", "Resolved", "ApprovedValue"];
+  // Edit this list to match your actual counters. "Other" always shows too.
+  const COUNTER_NAMES = ["Alok", "Counter 1", "Counter 2"];
+  const COUNTER_SESSION_KEY = "bmlCounterName";
+  const EIGHTHS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
   // Empty = the back side is locked for everyone. To set your own key: open
   // this page, open the browser console, and run:
   //   crypto.subtle.digest("SHA-256", new TextEncoder().encode("your long phrase here"))
@@ -457,8 +497,9 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   // =====================================================================
   let catalog = [];
   function norm(h) { return String(h === null || h === undefined ? "" : h).trim().toLowerCase(); }
+  const NON_CATALOG_SHEET_NAMES = [LOG_SHEET_NAME, LAYOUT_SHEET_NAME, LOCATION_LOG_SHEET_NAME, NEEDS_CODE_SHEET_NAME, NEEDS_REVIEW_SHEET_NAME];
   function parseCatalogWorkbook(wb) {
-    const sheetName = wb.SheetNames.find(n => n !== LOG_SHEET_NAME) || wb.SheetNames[0];
+    const sheetName = wb.SheetNames.find(n => !NON_CATALOG_SHEET_NAMES.includes(n)) || wb.SheetNames[0];
     const ws = wb.Sheets[sheetName];
     const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
     if (!rows.length) throw new Error("The catalog sheet is empty.");
@@ -474,6 +515,9 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     // Used only by Zone Count's category shortcut buttons - harmless if the
     // catalog has no such column (every row's category is just "" then).
     const catIdx = headers.findIndex(h => h.includes("categor"));
+    // Zone Count Stage 2's target line ("this location vs ROP") - harmless
+    // if missing (ROP just shows as "no ROP set" instead of a number).
+    const ropIdx = headers.findIndex(h => h.includes("rop") || (h.includes("reorder") && h.includes("point")));
     if (idIdx === -1) idIdx = 0;
     if (nameIdx === -1) nameIdx = 1;
     if (descIdx === -1) descIdx = 2;
@@ -489,6 +533,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
         desc: String(r[descIdx] === undefined ? "" : r[descIdx]).trim(),
         uom: uomIdx === -1 ? "" : String(r[uomIdx] === undefined ? "" : r[uomIdx]).trim(),
         category: catIdx === -1 ? "" : String(r[catIdx] === undefined ? "" : r[catIdx]).trim(),
+        rop: ropIdx === -1 ? null : (Number(r[ropIdx]) || 0),
       });
     }
     if (!out.length) throw new Error("No rows with an Inventory ID were found.");
@@ -946,8 +991,10 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   $("zoneLockBtn").onclick = () => { lockZone(); };
 
   // ---- data model -----------------------------------------------------
-  let layoutObjects = [];     // {id,type,name,parentId,x,y,w,h,stackLevel,category,sizeNotes,countDaily,homeCodes:[]}
+  let layoutObjects = [];     // {id,type,name,parentId,x,y,w,h,stackLevel,category,sizeNotes,countDaily,homeCodes:[],fullQty}
   let locationEvents = [];    // {timestamp,counter,locationId,code,name,qty,unit,fillFraction,eventType,firstValue,finalValue}
+  let needsCodeItems = [];    // {timestamp,counter,locationId,typedText,qty,unit,resolved,resolvedCode}
+  let needsReviewItems = [];  // {timestamp,counter,locationId,code,name,firstValue,finalValue,unit,resolved,approvedValue}
   let zoneLoaded = false;
   let zoneScale = 1, zonePanX = 20, zonePanY = 20;
   let selectedObjId = null;
@@ -971,13 +1018,14 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
         stackLevel: Number(r[8]) || 0, category: String(r[9] || ""), sizeNotes: String(r[10] || ""),
         countDaily: String(r[11] || "") === "Y",
         homeCodes: String(r[12] || "").split(",").map(s => s.trim()).filter(Boolean),
+        fullQty: r[13] === undefined || r[13] === "" ? null : Number(r[13]),
       });
     }
     return out;
   }
   function layoutObjectToRow(o) {
     return [o.id, o.type, o.name, o.parentId || "", o.x, o.y, o.w, o.h, o.stackLevel || 0, o.category || "", o.sizeNotes || "",
-      o.countDaily ? "Y" : "", (o.homeCodes || []).join(",")];
+      o.countDaily ? "Y" : "", (o.homeCodes || []).join(","), o.fullQty === null || o.fullQty === undefined ? "" : o.fullQty];
   }
   function parseLocationLogRows(rows) {
     const out = [];
@@ -999,6 +1047,39 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       e.firstValue === null || e.firstValue === undefined ? "" : e.firstValue,
       e.finalValue === null || e.finalValue === undefined ? "" : e.finalValue];
   }
+  function parseNeedsCodeRows(rows) {
+    const out = [];
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r || !r[0]) continue;
+      out.push({
+        timestamp: String(r[0] || ""), counter: String(r[1] || ""), locationId: String(r[2] || ""),
+        typedText: String(r[3] || ""), qty: Number(r[4]) || 0, unit: String(r[5] || ""),
+        resolved: String(r[6] || "") === "Y", resolvedCode: String(r[7] || ""),
+      });
+    }
+    return out;
+  }
+  function needsCodeItemToRow(n) {
+    return [n.timestamp, n.counter || "", n.locationId, n.typedText, n.qty, n.unit || "", n.resolved ? "Y" : "", n.resolvedCode || ""];
+  }
+  function parseNeedsReviewRows(rows) {
+    const out = [];
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r || !r[0]) continue;
+      out.push({
+        timestamp: String(r[0] || ""), counter: String(r[1] || ""), locationId: String(r[2] || ""),
+        code: String(r[3] || ""), name: String(r[4] || ""), firstValue: Number(r[5]) || 0, finalValue: Number(r[6]) || 0,
+        unit: String(r[7] || ""), resolved: String(r[8] || "") === "Y", approvedValue: r[9] === "" || r[9] === undefined ? null : Number(r[9]),
+      });
+    }
+    return out;
+  }
+  function needsReviewItemToRow(n) {
+    return [n.timestamp, n.counter || "", n.locationId, n.code, n.name || "", n.firstValue, n.finalValue, n.unit || "",
+      n.resolved ? "Y" : "", n.approvedValue === null || n.approvedValue === undefined ? "" : n.approvedValue];
+  }
 
   async function loadZoneData() {
     await ensureXLSX();
@@ -1006,6 +1087,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     const wb = XLSX.read(buf, { type: "array" });
     layoutObjects = parseLayoutRows(readSheetRows(wb, LAYOUT_SHEET_NAME, LAYOUT_HEADER));
     locationEvents = parseLocationLogRows(readSheetRows(wb, LOCATION_LOG_SHEET_NAME, LOCATION_LOG_HEADER));
+    needsCodeItems = parseNeedsCodeRows(readSheetRows(wb, NEEDS_CODE_SHEET_NAME, NEEDS_CODE_HEADER));
+    needsReviewItems = parseNeedsReviewRows(readSheetRows(wb, NEEDS_REVIEW_SHEET_NAME, NEEDS_REVIEW_HEADER));
     zoneLoaded = true;
   }
 
@@ -1014,7 +1097,9 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   // device's possibly-stale in-memory copy), then writes with If-Match so a
   // concurrent save from someone else is detected (412) rather than
   // silently overwritten - retries up to 3 times against a newly fresh
-  // read each time.
+  // read each time. All four of Zone Count's sheets round-trip together on
+  // every save, whether or not a given mutation touches each one - simpler
+  // and safer than four separate conflict-prone save paths.
   async function saveZoneData(applyMutation) {
     await ensureXLSX();
     let lastErr;
@@ -1024,11 +1109,17 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       const wb = XLSX.read(buf, { type: "array" });
       const layoutRows = readSheetRows(wb, LAYOUT_SHEET_NAME, LAYOUT_HEADER);
       const logRows = readSheetRows(wb, LOCATION_LOG_SHEET_NAME, LOCATION_LOG_HEADER);
-      const result = applyMutation(layoutRows, logRows);
-      wb.Sheets[LAYOUT_SHEET_NAME] = XLSX.utils.aoa_to_sheet(result.layoutRows);
-      if (!wb.SheetNames.includes(LAYOUT_SHEET_NAME)) wb.SheetNames.push(LAYOUT_SHEET_NAME);
-      wb.Sheets[LOCATION_LOG_SHEET_NAME] = XLSX.utils.aoa_to_sheet(result.logRows);
-      if (!wb.SheetNames.includes(LOCATION_LOG_SHEET_NAME)) wb.SheetNames.push(LOCATION_LOG_SHEET_NAME);
+      const needsCodeRows = readSheetRows(wb, NEEDS_CODE_SHEET_NAME, NEEDS_CODE_HEADER);
+      const needsReviewRows = readSheetRows(wb, NEEDS_REVIEW_SHEET_NAME, NEEDS_REVIEW_HEADER);
+      const result = applyMutation(layoutRows, logRows, needsCodeRows, needsReviewRows);
+      const sheets = [
+        [LAYOUT_SHEET_NAME, result.layoutRows], [LOCATION_LOG_SHEET_NAME, result.logRows],
+        [NEEDS_CODE_SHEET_NAME, result.needsCodeRows], [NEEDS_REVIEW_SHEET_NAME, result.needsReviewRows],
+      ];
+      for (const [name, rows] of sheets) {
+        wb.Sheets[name] = XLSX.utils.aoa_to_sheet(rows);
+        if (!wb.SheetNames.includes(name)) wb.SheetNames.push(name);
+      }
       const outArr = XLSX.write(wb, { type: "array", bookType: "xlsx" });
       const outBlob = new Blob([outArr], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       try {
@@ -1040,6 +1131,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
         // source of truth, instead of silently mutating an orphaned copy.
         layoutObjects = parseLayoutRows(result.layoutRows);
         locationEvents = parseLocationLogRows(result.logRows);
+        needsCodeItems = parseNeedsCodeRows(result.needsCodeRows);
+        needsReviewItems = parseNeedsReviewRows(result.needsReviewRows);
         renderZoneMap();
         return;
       } catch (e) {
@@ -1060,12 +1153,13 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     return layoutRows;
   }
   async function saveLayoutObjects(objs) {
-    await saveZoneData((layoutRows, logRows) => ({ layoutRows: upsertLayoutRows(layoutRows, objs), logRows }));
+    await saveZoneData((layoutRows, logRows, needsCodeRows, needsReviewRows) =>
+      ({ layoutRows: upsertLayoutRows(layoutRows, objs), logRows, needsCodeRows, needsReviewRows }));
   }
   async function appendLocationEvents(events) {
-    await saveZoneData((layoutRows, logRows) => {
+    await saveZoneData((layoutRows, logRows, needsCodeRows, needsReviewRows) => {
       for (const e of events) logRows.push(locationEventToRow(e));
-      return { layoutRows, logRows };
+      return { layoutRows, logRows, needsCodeRows, needsReviewRows };
     });
   }
 
@@ -1076,7 +1170,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     return Object.assign({
       id: newId(type), type, name: type.toUpperCase() + " " + n, parentId: "",
       x: 20, y: 20, w: d.w, h: d.h, stackLevel: 0, category: "", sizeNotes: "",
-      countDaily: false, homeCodes: [],
+      countDaily: false, homeCodes: [], fullQty: null,
     }, overrides || {});
   }
   function createRackWithShelves(shelfCount, overrides) {
@@ -1143,29 +1237,31 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     const world = $("zoneWorld");
     world.innerHTML = "";
     const collapsed = zoneScale < ZONE_SUMMARY_SCALE;
-    for (const obj of topLevelObjects()) {
+    for (const obj of topLevelObjects().filter(o => !isEffectivelyGone(o))) {
       world.appendChild(renderObjEl(obj, collapsed && obj.type === "zone"));
     }
     applyZoneTransform();
   }
   function renderObjEl(obj, summarize) {
     const el = document.createElement("div");
-    el.className = "zObj " + obj.type + (obj.countDaily ? " daily" : "") + (summarize ? " summary" : "");
+    const statusClass = countMode ? " " + locationStatusClass(obj.id) : "";
+    el.className = "zObj " + obj.type + (obj.countDaily ? " daily" : "") + (summarize ? " summary" : "") + statusClass;
     el.style.left = obj.x + "px"; el.style.top = obj.y + "px"; el.style.width = obj.w + "px"; el.style.height = obj.h + "px";
     el.dataset.id = obj.id;
     if (summarize) {
       const c = countsUnder(obj.id);
       el.innerHTML = '<div class="zLabel">' + esc(obj.name) + ": " + c.buggies + " buggies, " + c.codes + " codes</div>";
     } else {
-      el.innerHTML = '<div class="zLabel">' + esc(obj.name) + "</div>";
-      const kids = childrenOf(obj.id).filter(k => k.type !== "rackshelf");
+      el.innerHTML = (countMode && locationNeedsAttention(obj.id) ? '<span class="zNeedsBadge">?</span>' : "") +
+        '<div class="zLabel">' + esc(obj.name) + "</div>";
+      const kids = childrenOf(obj.id).filter(k => k.type !== "rackshelf" && !isEffectivelyGone(k));
       if (kids.length && obj.type !== "rack") {
         const strip = document.createElement("div");
         strip.className = "zChildStrip";
         kids.forEach(k => {
           const tile = document.createElement("span");
           tile.className = "zChildTile"; tile.textContent = k.name; tile.dataset.id = k.id;
-          tile.onclick = (ev) => { ev.stopPropagation(); selectObject(k.id); };
+          tile.onclick = (ev) => { ev.stopPropagation(); countMode ? startCountingLocation(k) : selectObject(k.id); };
           strip.appendChild(tile);
         });
         el.appendChild(strip);
@@ -1188,10 +1284,18 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     return false;
   }
   function wireObjDrag(el, obj) {
+    // While counting, a tap counts the location instead of selecting/moving
+    // it - map editing is Stage 1's job, not something to risk disturbing
+    // while someone is mid-count.
+    el.addEventListener("click", (ev) => {
+      if (!countMode) return;
+      ev.stopPropagation();
+      startCountingLocation(obj);
+    });
     let dragging = false, startX = 0, startY = 0, origX = obj.x, origY = obj.y, moved = false;
     el.addEventListener("pointerdown", (ev) => {
       ev.stopPropagation();
-      if (obj.type === "rackshelf") return; // shelves are fixed to their rack
+      if (countMode || obj.type === "rackshelf") return; // shelves are fixed to their rack
       dragging = true; moved = false;
       startX = ev.clientX; startY = ev.clientY; origX = obj.x; origY = obj.y;
       el.setPointerCapture(ev.pointerId);
@@ -1265,6 +1369,10 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     panel.innerHTML = '<button type="button" class="zCloseBtn" id="zPropsClose">Close</button>' +
       '<div class="field"><label>Name</label><input type="text" id="zPropsName" value="' + esc(obj.name) + '"></div>' +
       '<div class="field"><label><input type="checkbox" id="zPropsDaily"' + (obj.countDaily ? " checked" : "") + '> Count daily</label></div>' +
+      ((obj.type === "buggy" || obj.type === "skid")
+        ? '<div class="field"><label>Full qty (when completely full of loose material - leave blank to always type a qty instead)</label>' +
+          '<input type="number" id="zPropsFullQty" step="any" value="' + (obj.fullQty === null ? "" : esc(obj.fullQty)) + '"></div>'
+        : "") +
       (codesHere.length ? '<div class="field"><label>Home location for:</label>' +
         codesHere.map(e => '<label style="display:block"><input type="checkbox" class="zHomeCode" data-code="' + esc(e.code) + '"' +
           (obj.homeCodes.includes(e.code) ? " checked" : "") + '> ' + esc(e.code) + " (" + e.qty + " " + esc(e.unit) + ")</label>").join("") +
@@ -1276,6 +1384,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       obj.name = $("zPropsName").value.trim() || obj.name;
       obj.countDaily = $("zPropsDaily").checked;
       obj.homeCodes = Array.from(panel.querySelectorAll(".zHomeCode:checked")).map(c => c.dataset.code);
+      const fqEl = $("zPropsFullQty");
+      if (fqEl) obj.fullQty = fqEl.value === "" ? null : Number(fqEl.value);
       renderZoneMap();
       try { await saveLayoutObjects([obj]); showToast("Saved"); }
       catch (e) { showToast("Could not save: " + e.message, true); }
@@ -1363,10 +1473,10 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     renderZoneMap();
     $("zonePasteBox").style.display = "none"; $("zonePasteArea").value = "";
     try {
-      await saveZoneData((layoutRows, logRows) => {
+      await saveZoneData((layoutRows, logRows, needsCodeRows, needsReviewRows) => {
         upsertLayoutRows(layoutRows, newObjs);
         for (const e of newEvents) logRows.push(locationEventToRow(e));
-        return { layoutRows, logRows };
+        return { layoutRows, logRows, needsCodeRows, needsReviewRows };
       });
       showToast("Built " + newObjs.length + " new buggies" + (reused ? " (" + reused + " already on the map, just updated)" : ""));
     } catch (e) { showToast("Could not save: " + e.message, true); }
@@ -1409,10 +1519,10 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     renderZoneMap();
     const photoFile = $("zNbPhoto").files && $("zNbPhoto").files[0];
     try {
-      await saveZoneData((layoutRows, logRows) => {
+      await saveZoneData((layoutRows, logRows, needsCodeRows, needsReviewRows) => {
         upsertLayoutRows(layoutRows, [obj]);
         logRows.push(locationEventToRow(event));
-        return { layoutRows, logRows };
+        return { layoutRows, logRows, needsCodeRows, needsReviewRows };
       });
       if (photoFile) {
         await ensureZoneFolders();
@@ -1459,6 +1569,359 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       $("zoneSearchInput").value = btn.dataset.cat;
       $("zoneSearchInput").dispatchEvent(new Event("input"));
     });
+  }
+
+  // =====================================================================
+  // ZONE COUNT Stage 2 - counting.
+  // =====================================================================
+  let countMode = false;
+  let counterName = null;
+  let sessionCountedBuggies = new Map(); // buggy name -> locationId, reset each time counting starts
+  let countLocationId = null, countQueue = [], countIndex = 0, countStep = 0;
+  let countFirstQty = null, countCurrentQty = null, countFillEighths = 0;
+  let countDuplicateWarning = null, countAdding = false;
+
+  function ensureCounterName(onReady) {
+    try { counterName = sessionStorage.getItem(COUNTER_SESSION_KEY) || null; } catch (e) { /* ignore */ }
+    if (counterName) { onReady(); return; }
+    const box = $("zoneCounterBox");
+    box.style.display = "block";
+    $("zoneCounterNames").innerHTML = COUNTER_NAMES.map(n => '<button type="button" data-name="' + esc(n) + '">' + esc(n) + "</button>").join("");
+    $("zoneCounterNames").querySelectorAll("button").forEach(btn => btn.onclick = () => {
+      $("zoneCounterNames").querySelectorAll("button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      $("zoneCounterOther").value = "";
+      $("zoneCounterOther").dataset.picked = btn.dataset.name;
+    });
+    $("zoneCounterSave").onclick = () => {
+      const typed = $("zoneCounterOther").value.trim();
+      const picked = $("zoneCounterOther").dataset.picked || "";
+      const name = typed || picked;
+      if (!name) { alert("Pick a name or type one."); return; }
+      counterName = name;
+      try { sessionStorage.setItem(COUNTER_SESSION_KEY, name); } catch (e) { /* ignore */ }
+      box.style.display = "none";
+      onReady();
+    };
+  }
+  $("zoneModeBtn").onclick = () => {
+    if (countMode) { exitCountMode(); return; }
+    ensureCounterName(enterCountMode);
+  };
+  function enterCountMode() {
+    countMode = true;
+    sessionCountedBuggies = new Map();
+    $("zoneModeBtn").textContent = "Stop counting";
+    $("zoneModeBtn").classList.add("active");
+    $("zoneCounterLabel").textContent = " - " + counterName;
+    $("zoneScreen").classList.add("counting");
+    selectedObjId = null; $("zonePropsPanel").style.display = "none";
+    renderZoneMap();
+  }
+  function exitCountMode() {
+    countMode = false;
+    $("zoneModeBtn").textContent = "Start counting";
+    $("zoneModeBtn").classList.remove("active");
+    $("zoneScreen").classList.remove("counting");
+    closeCountPanel();
+    renderZoneMap();
+  }
+
+  // A location "disappears" once every code logged there has gone to zero -
+  // the event history stays in Location Log either way, this only affects
+  // what's drawn. A brand-new, never-yet-logged object (e.g. a template
+  // just dropped in Stage 1 editing) is untouched by this - it only applies
+  // once something WAS there and all of it has since been zeroed out.
+  function isEffectivelyGone(obj) {
+    if (!["buggy", "skid", "box", "bag"].includes(obj.type)) return false;
+    const everLogged = locationEvents.some(e => e.locationId === obj.id);
+    return everLogged && latestEventsByLocation(obj.id).length === 0;
+  }
+  function locationNeedsAttention(id) {
+    return needsCodeItems.some(n => n.locationId === id && !n.resolved) ||
+      needsReviewItems.some(n => n.locationId === id && !n.resolved);
+  }
+  function locationCheckedToday(id) {
+    // Only an actual count action marks a location checked - an ADDED event
+    // (from paste-to-build or receiving) means "this is what got loaded in",
+    // not "someone has verified it's really there today".
+    const today = new Date().toISOString().slice(0, 10);
+    return locationEvents.some(e => e.locationId === id &&
+      (e.eventType === "COUNTED" || e.eventType === "ZERO") && e.timestamp.slice(0, 10) === today);
+  }
+  function locationStatusClass(id) {
+    if (locationNeedsAttention(id)) return "zStatusOrange";
+    if (locationCheckedToday(id)) return "zStatusGreen";
+    return "zStatusGrey";
+  }
+
+  function beginQueueFor(obj) {
+    countQueue = latestEventsByLocation(obj.id).map(e => ({ code: e.code, name: e.name, qty: e.qty, unit: e.unit }));
+    countIndex = 0; countStep = 1; countFirstQty = null; countCurrentQty = null; countFillEighths = 0;
+    countLocationId = obj.id;
+    renderCountPanel();
+  }
+  function startCountingLocation(obj) {
+    selectedObjId = null; $("zonePropsPanel").style.display = "none";
+    countAdding = false;
+    if (obj.type === "buggy" && sessionCountedBuggies.has(obj.name) && sessionCountedBuggies.get(obj.name) !== obj.id) {
+      countDuplicateWarning = { otherId: sessionCountedBuggies.get(obj.name) };
+      countLocationId = obj.id;
+      renderCountPanel();
+      return;
+    }
+    beginQueueFor(obj);
+  }
+  function closeCountPanel() {
+    countLocationId = null; countQueue = []; countIndex = 0; countStep = 0;
+    countFirstQty = null; countCurrentQty = null; countFillEighths = 0;
+    countDuplicateWarning = null; countAdding = false;
+    $("zoneCountPanel").style.display = "none";
+  }
+  function advanceQueue(obj) {
+    countIndex++; countFirstQty = null; countCurrentQty = null; countFillEighths = 0; countStep = 1;
+    if (countIndex >= countQueue.length) { finishLocation(obj); return; }
+    renderCountPanel();
+  }
+  function finishLocation(obj) {
+    if (obj.type === "buggy") sessionCountedBuggies.set(obj.name, obj.id);
+    closeCountPanel();
+    renderZoneMap();
+  }
+
+  async function handleGone(obj, cur) {
+    const event = {
+      timestamp: new Date().toISOString(), counter: counterName, locationId: obj.id, code: cur.code,
+      name: cur.name, qty: 0, unit: cur.unit, fillFraction: null, eventType: "ZERO", firstValue: null, finalValue: null,
+    };
+    locationEvents.push(event);
+    renderZoneMap();
+    try {
+      await saveZoneData((layoutRows, logRows, needsCodeRows, needsReviewRows) => {
+        logRows.push(locationEventToRow(event));
+        return { layoutRows, logRows, needsCodeRows, needsReviewRows };
+      });
+    } catch (e) { showToast("Could not save: " + e.message, true); }
+    advanceQueue(obj);
+  }
+  async function commitCount(obj, cur) {
+    const changed = countFirstQty !== null && countCurrentQty !== countFirstQty;
+    const event = {
+      timestamp: new Date().toISOString(), counter: counterName, locationId: obj.id, code: cur.code,
+      name: cur.name, qty: countCurrentQty, unit: cur.unit, fillFraction: null, eventType: "COUNTED",
+      firstValue: changed ? countFirstQty : null, finalValue: changed ? countCurrentQty : null,
+    };
+    const reviewRow = changed ? {
+      timestamp: event.timestamp, counter: counterName, locationId: obj.id, code: cur.code, name: cur.name,
+      firstValue: countFirstQty, finalValue: countCurrentQty, unit: cur.unit, resolved: false, approvedValue: null,
+    } : null;
+    locationEvents.push(event);
+    if (reviewRow) needsReviewItems.push(reviewRow);
+    renderZoneMap();
+    try {
+      await saveZoneData((layoutRows, logRows, needsCodeRows, needsReviewRows) => {
+        logRows.push(locationEventToRow(event));
+        if (reviewRow) needsReviewRows.push(needsReviewItemToRow(reviewRow));
+        return { layoutRows, logRows, needsCodeRows, needsReviewRows };
+      });
+      if (reviewRow) showToast("Number changed after seeing the target - sent to Needs Review");
+    } catch (e) { showToast("Could not save count: " + e.message, true); }
+    advanceQueue(obj);
+  }
+  function computeCodeTotalAcrossMap(code, currentLocId, currentQty) {
+    let total = 0, anyLastKnown = false;
+    for (const o of layoutObjects) {
+      if (o.id === currentLocId) { total += currentQty; continue; }
+      const evs = latestEventsByLocation(o.id).filter(e => e.code === code);
+      if (evs.length) { total += evs[0].qty; anyLastKnown = true; }
+    }
+    return { total, anyLastKnown };
+  }
+
+  async function saveAddedCode(obj, item) {
+    const catalogRow = item.catalogRow;
+    if (catalogRow) {
+      const event = {
+        timestamp: new Date().toISOString(), counter: counterName, locationId: obj.id, code: catalogRow.code,
+        name: catalogRow.name, qty: item.qty, unit: item.unit || catalogRow.uom || "", fillFraction: null,
+        eventType: "COUNTED", firstValue: null, finalValue: null,
+      };
+      locationEvents.push(event);
+      renderZoneMap();
+      try {
+        await saveZoneData((layoutRows, logRows, needsCodeRows, needsReviewRows) => {
+          logRows.push(locationEventToRow(event));
+          return { layoutRows, logRows, needsCodeRows, needsReviewRows };
+        });
+        showToast("Added " + catalogRow.code);
+      } catch (e) { showToast("Could not save: " + e.message, true); }
+    } else {
+      const nc = {
+        timestamp: new Date().toISOString(), counter: counterName, locationId: obj.id, typedText: item.typedText,
+        qty: item.qty, unit: item.unit || "", resolved: false, resolvedCode: "",
+      };
+      needsCodeItems.push(nc);
+      renderZoneMap();
+      try {
+        await saveZoneData((layoutRows, logRows, needsCodeRows, needsReviewRows) => {
+          needsCodeRows.push(needsCodeItemToRow(nc));
+          return { layoutRows, logRows, needsCodeRows, needsReviewRows };
+        });
+        showToast("Saved to Needs Code - flagged on the map until fixed");
+      } catch (e) { showToast("Could not save: " + e.message, true); }
+    }
+    countAdding = false;
+    renderCountPanel();
+  }
+
+  function renderCountPanel() {
+    const panel = $("zoneCountPanel");
+    if (!countLocationId) { panel.style.display = "none"; return; }
+    const obj = layoutObjects.find(o => o.id === countLocationId);
+    if (!obj) { closeCountPanel(); return; }
+    panel.style.display = "block";
+
+    if (countDuplicateWarning) {
+      const otherObj = layoutObjects.find(o => o.id === countDuplicateWarning.otherId);
+      panel.innerHTML = '<button type="button" class="zCloseBtn" id="zCountClose">Close</button>' +
+        "<p><b>" + esc(obj.name) + "</b> was already counted at <b>" + esc(otherObj ? otherObj.name : "another location") + "</b>. Did it move?</p>" +
+        '<div class="zCountRow"><button type="button" class="primary" id="zCountMove">Move - it\'s here now</button>' +
+        '<button type="button" id="zCountKeepBoth">Keep both</button></div>';
+      $("zCountClose").onclick = closeCountPanel;
+      $("zCountMove").onclick = async () => {
+        const oldId = countDuplicateWarning.otherId;
+        countDuplicateWarning = null;
+        const evs = latestEventsByLocation(oldId);
+        if (evs.length) {
+          const events = evs.map(e => ({
+            timestamp: new Date().toISOString(), counter: counterName, locationId: oldId, code: e.code,
+            name: e.name, qty: 0, unit: e.unit, fillFraction: null, eventType: "ZERO", firstValue: null, finalValue: null,
+          }));
+          locationEvents.push(...events);
+          try {
+            await saveZoneData((layoutRows, logRows, needsCodeRows, needsReviewRows) => {
+              for (const e of events) logRows.push(locationEventToRow(e));
+              return { layoutRows, logRows, needsCodeRows, needsReviewRows };
+            });
+          } catch (e) { showToast("Could not save: " + e.message, true); }
+        }
+        beginQueueFor(obj);
+      };
+      $("zCountKeepBoth").onclick = () => { countDuplicateWarning = null; beginQueueFor(obj); };
+      return;
+    }
+
+    if (countAdding) {
+      panel.innerHTML = '<button type="button" class="zCloseBtn" id="zCountAddClose">Close</button>' +
+        "<p>Add something else at <b>" + esc(obj.name) + "</b></p>" +
+        '<div class="field"><label>Code</label><input type="text" id="zCountAddSearch" placeholder="Type part of the inventory ID...">' +
+        '<div id="zCountAddResults"></div></div>' +
+        '<div class="field"><label>Or type a name/description if there is no code yet</label><input type="text" id="zCountAddTyped"></div>' +
+        '<div class="field"><label>Qty</label><input type="number" id="zCountAddQty" step="any"></div>' +
+        '<div class="field"><label>Unit</label><input type="text" id="zCountAddUnit"></div>' +
+        '<button type="button" id="zCountAddSave">Save</button>';
+      $("zCountAddClose").onclick = () => { countAdding = false; renderCountPanel(); };
+      let addSelected = null;
+      $("zCountAddSearch").oninput = () => {
+        const t = $("zCountAddSearch").value.trim().toLowerCase();
+        const results = $("zCountAddResults");
+        if (!t) { results.innerHTML = ""; return; }
+        const matches = catalog.filter(c => c.code.toLowerCase().includes(t)).slice(0, 15);
+        results.innerHTML = matches.map((c, i) => '<div class="resultRow" data-i="' + i + '">' + esc(c.code) + (c.name ? " - " + esc(c.name) : "") + "</div>").join("");
+        results.querySelectorAll(".resultRow").forEach((el, i) => el.onclick = () => {
+          addSelected = matches[i]; $("zCountAddSearch").value = matches[i].code; results.innerHTML = "";
+          $("zCountAddUnit").value = matches[i].uom || "";
+        });
+      };
+      $("zCountAddSave").onclick = () => {
+        const qty = Number($("zCountAddQty").value);
+        if (!qty) { showToast("Enter a qty.", true); return; }
+        const typed = $("zCountAddTyped").value.trim();
+        const unit = $("zCountAddUnit").value.trim();
+        if (!addSelected && !typed) { showToast("Pick a code or type a name/description.", true); return; }
+        saveAddedCode(obj, { catalogRow: addSelected, typedText: typed, qty, unit });
+      };
+      return;
+    }
+
+    if (!countQueue.length) {
+      panel.innerHTML = '<button type="button" class="zCloseBtn" id="zCountClose">Close</button>' +
+        "<p><b>" + esc(obj.name) + "</b> - nothing currently expected here.</p>" +
+        '<div class="zCountRow"><button type="button" id="zCountAddHere">Add something else</button>' +
+        '<button type="button" class="primary" id="zCountDoneHere">Mark checked, nothing here</button></div>';
+      $("zCountClose").onclick = closeCountPanel;
+      $("zCountAddHere").onclick = () => { countAdding = true; renderCountPanel(); };
+      $("zCountDoneHere").onclick = () => finishLocation(obj);
+      return;
+    }
+
+    const cur = countQueue[countIndex];
+    const progress = '<div style="font-size:11px;color:#8a97a3">' + esc(obj.name) + " - item " + (countIndex + 1) + " of " + countQueue.length + "</div>";
+    const shape = '<div class="zCountQShape">' + esc(cur.code) + "</div>";
+    const closeBtn = '<button type="button" class="zCloseBtn" id="zCountClose">Close</button>';
+
+    if (countStep === 1) {
+      panel.innerHTML = closeBtn + progress + shape +
+        "<p style=\"text-align:center\"><b>" + esc(cur.code) + "</b>" + (cur.name ? " - " + esc(cur.name) : "") +
+        "<br>Unit: " + esc(cur.unit || "-") + "</p>" +
+        '<p style="text-align:center;font-weight:700">Is this here?</p>' +
+        '<div class="zCountRow"><button type="button" class="primary" id="zCountYes">Yes</button>' +
+        '<button type="button" class="danger" id="zCountNo">No - it&#39;s gone</button></div>' +
+        '<div class="zCountRow"><button type="button" id="zCountAddHere2">Add something else</button></div>';
+      $("zCountClose").onclick = closeCountPanel;
+      $("zCountYes").onclick = () => { countStep = 2; renderCountPanel(); };
+      $("zCountNo").onclick = () => handleGone(obj, cur);
+      $("zCountAddHere2").onclick = () => { countAdding = true; renderCountPanel(); };
+    } else if (countStep === 2) {
+      const useFill = (obj.type === "buggy" || obj.type === "skid") && obj.fullQty && !/bag|box/i.test(cur.unit || "");
+      let body;
+      if (useFill) {
+        const computed = Math.round((countFillEighths / 8) * obj.fullQty * 100) / 100;
+        body = '<p style="text-align:center">Drag to the fill level (' + obj.fullQty + " " + esc(cur.unit) + " full)</p>" +
+          '<div class="zFillSlider">' + EIGHTHS.slice(1).map(n =>
+            '<button type="button" data-n="' + n + '" class="' + (countFillEighths >= n ? "filled" : "") + '">' + n + "/8</button>").join("") + "</div>" +
+          '<p style="text-align:center">= ' + computed + " " + esc(cur.unit) + "</p>";
+      } else {
+        body = '<div class="field"><label>Qty (' + esc(cur.unit || "") + ')</label><input type="number" id="zCountQty" step="any" value="' +
+          (countCurrentQty === null ? "" : countCurrentQty) + '"></div>';
+      }
+      panel.innerHTML = closeBtn + progress + shape +
+        '<p style="text-align:center;font-weight:700">What and how much?</p>' + body +
+        '<div class="zCountRow"><button type="button" class="primary" id="zCountSaveQty">Save</button></div>';
+      $("zCountClose").onclick = closeCountPanel;
+      if (useFill) {
+        panel.querySelectorAll(".zFillSlider button").forEach(btn => btn.onclick = () => {
+          countFillEighths = Number(btn.dataset.n); renderCountPanel();
+        });
+      }
+      $("zCountSaveQty").onclick = () => {
+        let qty;
+        if (useFill) { qty = Math.round((countFillEighths / 8) * obj.fullQty * 100) / 100; }
+        else {
+          qty = Number($("zCountQty").value);
+          if ($("zCountQty").value === "" || isNaN(qty)) { showToast("Enter a qty.", true); return; }
+        }
+        if (countFirstQty === null) countFirstQty = qty;
+        countCurrentQty = qty;
+        countStep = 3;
+        renderCountPanel();
+      };
+    } else if (countStep === 3) {
+      const catalogRow = catalog.find(c => c.code === cur.code);
+      const rop = catalogRow ? catalogRow.rop : null;
+      const totalInfo = computeCodeTotalAcrossMap(cur.code, obj.id, countCurrentQty);
+      panel.innerHTML = closeBtn + progress + shape +
+        "<p>This location: <b>" + countCurrentQty + " " + esc(cur.unit) + "</b>" +
+        (rop !== null ? " (ROP " + rop + ")" : " (no ROP set)") + "</p>" +
+        "<p>All on-map locations of this code: <b>" + totalInfo.total + " " + esc(cur.unit) + "</b>" +
+        (rop !== null ? " (ROP " + rop + ")" : "") +
+        (totalInfo.anyLastKnown ? " - includes last known for locations not counted today" : "") + "</p>" +
+        '<div class="zCountRow"><button type="button" class="primary" id="zCountLooksRight">Looks right</button>' +
+        '<button type="button" id="zCountChange">Change number</button></div>';
+      $("zCountClose").onclick = closeCountPanel;
+      $("zCountLooksRight").onclick = () => commitCount(obj, cur);
+      $("zCountChange").onclick = () => { countStep = 2; renderCountPanel(); };
+    }
   }
 
   async function boot() {
