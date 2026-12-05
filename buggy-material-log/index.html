@@ -71,7 +71,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 #zoneTopBar button{font-size:12px;padding:5px 10px;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;border-radius:10px}
 #zoneToolbar{background:#fff;border-bottom:1px solid #dde3ea;padding:8px;font-size:12px}
 #zoneTemplates,#zoneActions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
-.zTemplateBtn,#zoneActions button{font-size:12px;font-weight:700;padding:7px 9px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:7px}
+#zoneAddBtn,.zTemplateBtn,#zoneActions button{font-size:14px;font-weight:700;padding:11px 14px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:7px;min-height:44px}
+#zoneAddMenu{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;width:100%}
 #zoneSearchWrap{display:flex;flex-direction:column;gap:6px}
 #zoneSearchInput{height:38px;padding:0 10px;font-size:14px;border:1px solid #9aa7b5;border-radius:7px}
 #zoneCatShortcuts{display:flex;flex-wrap:wrap;gap:5px}
@@ -89,7 +90,9 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .zObj.rack{background:rgba(142,68,173,.1);border-color:#8e44ad}
 .zObj.rackshelf{background:rgba(142,68,173,.05);border-color:#c39bd3;border-style:dashed}
 .zObj.line{background:repeating-linear-gradient(45deg,#f5f6f8,#f5f6f8 6px,#dde3ea 6px,#dde3ea 12px);border-color:#8a97a3}
-.zObj.buggy{background:#fff3e0;border-color:#c47f17;border-radius:0 0 14px 14px}
+.zObj.buggy{background:none;border:none}
+.zTubIcon{width:100%;height:100%;display:block}
+.zLabelOverlay{position:absolute;top:1px;left:2px;z-index:1;background:rgba(255,255,255,.85);padding:0 3px;border-radius:3px;font-size:9px}
 .zObj.skid{background:#e8f5e9;border-color:#2e9e5b}
 .zObj.box{background:#e3f2fd;border-color:#1e5a96}
 .zObj.bag{background:#f3e5f5;border-color:#8e44ad;border-radius:50%}
@@ -98,8 +101,15 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .zObj.summary .zLabel{white-space:normal;font-size:11px;padding:6px}
 .zChildStrip{display:flex;flex-wrap:wrap;gap:2px;padding:2px;overflow:hidden}
 .zChildTile{font-size:8px;font-weight:700;background:#fff;border:1px solid #9aa7b5;border-radius:3px;padding:1px 3px;white-space:nowrap}
-#zonePropsPanel,#zoneCountPanel{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #9aa7b5;padding:12px;max-height:48%;overflow-y:auto;font-size:13px}
+#zonePropsPanel{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #9aa7b5;padding:12px;max-height:48%;overflow-y:auto;font-size:13px}
+#zoneCountPanel{position:absolute;inset:0;background:#fff;padding:16px;overflow-y:auto;font-size:16px;z-index:5}
 #zonePropsPanel .field,#zoneCountPanel .field{margin-bottom:8px}
+#zoneCountPanel .zCountQShape{width:90px;height:90px;font-size:15px}
+#zoneCountPanel p{margin-bottom:10px;line-height:1.4}
+#zoneCountPanel .zCountRow button{padding:16px;font-size:16px}
+#zoneCountPanel input{font-size:18px;height:50px}
+#zoneCountPanel .zFillSlider button{height:50px;font-size:14px}
+#zoneCountPanel .resultRow{padding:10px 12px;font-size:14px}
 #zoneCounterBox{background:#fff;border-bottom:1px solid #dde3ea;padding:10px;font-size:13px}
 #zoneCounterNames{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 #zoneCounterNames button{font-size:13px;font-weight:700;padding:8px 12px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:7px}
@@ -120,14 +130,18 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .zCountRow button.primary{background:#2e9e5b;color:#fff;border-color:#2e9e5b}
 .zCountRow button.danger{background:#fff;color:#c0392b;border-color:#c0392b}
 #zonePropsPanel label{display:block;font-size:11px;font-weight:700;color:#5b6b7c;margin-bottom:3px}
-#zonePropsPanel input[type=text]{width:100%;height:36px;padding:0 8px;border:1px solid #9aa7b5;border-radius:6px}
+#zonePropsPanel input[type=text],#zonePropsPanel input[type=number]{width:100%;height:36px;padding:0 8px;border:1px solid #9aa7b5;border-radius:6px}
+#zonePropsPanel .row2{display:flex;gap:8px}
+#zonePropsPanel .row2>div{flex:1}
 .zCloseBtn{position:absolute;top:8px;right:8px;font-size:12px;padding:4px 9px;border:1px solid #9aa7b5;background:#fff;border-radius:6px}
+#zMoveBanner{position:absolute;top:8px;left:8px;right:8px;background:#1d2733;color:#fff;border-radius:8px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;z-index:4}
+#zMoveBanner button{font-size:12px;padding:6px 10px;border:1px solid rgba(255,255,255,.6);background:none;color:#fff;border-radius:6px;flex:none}
 .zTub{display:block;margin:0 auto}
 .zFillBar{background:#eef2f6;border:1px solid #9aa7b5;border-radius:4px;height:18px;position:relative;overflow:hidden;margin-top:6px}
 .zFillBar .zFillLevel{position:absolute;left:0;bottom:0;top:0;background:#4facfe}
 </style></head><body>
 <header><span>Buggy Material Log</span><span><button type="button" id="flipBtn" style="display:none">Flip</button><span id="src" class="badge off">NOT CONNECTED</span></span></header>
-<div id="buildInfo">Build: v8</div>
+<div id="buildInfo">Build: v10</div>
 <div id="toast"></div>
 <div id="auth">
   <div id="status">Loading...</div>
@@ -193,13 +207,16 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   </div>
   <div id="zoneToolbar">
     <div id="zoneTemplates" class="zEditOnly">
-      <button type="button" class="zTemplateBtn" data-type="zone">+ Zone</button>
-      <button type="button" class="zTemplateBtn" data-type="rack">+ Rack</button>
-      <button type="button" class="zTemplateBtn" data-type="line">+ Line</button>
-      <button type="button" class="zTemplateBtn" data-type="buggy">+ Buggy</button>
-      <button type="button" class="zTemplateBtn" data-type="skid">+ Skid</button>
-      <button type="button" class="zTemplateBtn" data-type="box">+ Box</button>
-      <button type="button" class="zTemplateBtn" data-type="bag">+ Bag</button>
+      <button type="button" id="zoneAddBtn">+ Add</button>
+      <div id="zoneAddMenu" style="display:none">
+        <button type="button" class="zTemplateBtn" data-type="zone">Zone</button>
+        <button type="button" class="zTemplateBtn" data-type="rack">Rack</button>
+        <button type="button" class="zTemplateBtn" data-type="line">Line</button>
+        <button type="button" class="zTemplateBtn" data-type="buggy">Buggy</button>
+        <button type="button" class="zTemplateBtn" data-type="skid">Skid</button>
+        <button type="button" class="zTemplateBtn" data-type="box">Box</button>
+        <button type="button" class="zTemplateBtn" data-type="bag">Bag</button>
+      </div>
     </div>
     <div id="zoneActions">
       <button type="button" id="zonePasteBtn" class="zEditOnly">Paste rows</button>
@@ -240,6 +257,10 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 
   <div id="zoneViewport">
     <div id="zoneWorld"></div>
+    <div id="zMoveBanner" style="display:none">
+      <span id="zMoveBannerText"></span>
+      <button type="button" id="zMoveCancelBtn">Cancel</button>
+    </div>
     <div id="zonePropsPanel" style="display:none"></div>
     <div id="zoneCountPanel" style="display:none"></div>
   </div>
@@ -1185,15 +1206,21 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     return [rack, ...shelves];
   }
 
+  $("zoneAddBtn").onclick = () => {
+    const menu = $("zoneAddMenu");
+    menu.style.display = menu.style.display === "none" ? "flex" : "none";
+  };
   $("zoneScreen").querySelectorAll(".zTemplateBtn").forEach(btn => {
     btn.onclick = async () => {
+      $("zoneAddMenu").style.display = "none";
       const type = btn.dataset.type;
+      const origin = nextStagingOrigin();
       let objs;
       if (type === "rack") {
         const n = parseInt(prompt("How many shelf levels on this rack?", "4"), 10) || 4;
-        objs = createRackWithShelves(n, {});
+        objs = createRackWithShelves(n, { x: origin.x, y: origin.y });
       } else {
-        objs = [createLayoutObject(type, {})];
+        objs = [createLayoutObject(type, { x: origin.x, y: origin.y })];
       }
       layoutObjects.push(...objs);
       renderZoneMap();
@@ -1242,6 +1269,35 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     }
     applyZoneTransform();
   }
+  // A small, shape-accurate icon for a buggy: the same U-shaped tub as the
+  // side-view detail, with bagged codes as circles and loose material as a
+  // fill band, scaled down to fit the map box - so buggies look like
+  // buggies at a glance instead of all being identical labeled rectangles,
+  // and the box itself conveys what's in it without opening it.
+  function tubIconSvg(w, h, bagged, loose) {
+    const pad = 4, left = pad, right = w - pad, top = pad, bottom = h - pad, r = Math.min(8, (bottom - top) / 3);
+    const path = "M" + left + " " + top + " L" + left + " " + (bottom - r) +
+      " Q" + left + " " + bottom + " " + (left + r) + " " + bottom +
+      " L" + (right - r) + " " + bottom +
+      " Q" + right + " " + bottom + " " + right + " " + (bottom - r) +
+      " L" + right + " " + top;
+    let svg = '<svg class="zTubIcon" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="xMidYMid meet">' +
+      '<path d="' + path + '" fill="none" stroke="#c47f17" stroke-width="2"/>';
+    if (loose.length) {
+      const fillH = (bottom - top) * 0.4;
+      svg += '<rect x="' + (left + 2) + '" y="' + (bottom - fillH) + '" width="' + (right - left - 4) + '" height="' + (fillH - 2) + '" fill="#4facfe" opacity="0.5"/>';
+    }
+    const maxShow = 8;
+    const show = bagged.slice(0, maxShow);
+    const cr = Math.max(2.5, Math.min(6, (right - left) / ((show.length || 1) * 2.4)));
+    show.forEach((e, i) => {
+      const cx = left + cr * 1.6 + i * (cr * 2.4);
+      svg += '<circle cx="' + cx + '" cy="' + (bottom - cr * 1.4) + '" r="' + cr + '" fill="#8e44ad"/>';
+    });
+    if (bagged.length > maxShow) svg += '<text x="' + (right - 10) + '" y="' + (top + 10) + '" font-size="8" fill="#4a5a6a">+' + (bagged.length - maxShow) + "</text>";
+    svg += "</svg>";
+    return svg;
+  }
   function renderObjEl(obj, summarize) {
     const el = document.createElement("div");
     const statusClass = countMode ? " " + locationStatusClass(obj.id) : "";
@@ -1251,6 +1307,13 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     if (summarize) {
       const c = countsUnder(obj.id);
       el.innerHTML = '<div class="zLabel">' + esc(obj.name) + ": " + c.buggies + " buggies, " + c.codes + " codes</div>";
+    } else if (obj.type === "buggy") {
+      const codesHere = latestEventsByLocation(obj.id);
+      const bagged = codesHere.filter(e => /bag/i.test(e.unit));
+      const loose = codesHere.filter(e => !/bag/i.test(e.unit));
+      el.innerHTML = (countMode && locationNeedsAttention(obj.id) ? '<span class="zNeedsBadge">?</span>' : "") +
+        '<div class="zLabel zLabelOverlay">' + esc(obj.name) + "</div>" +
+        tubIconSvg(obj.w, obj.h, bagged, loose);
     } else {
       el.innerHTML = (countMode && locationNeedsAttention(obj.id) ? '<span class="zNeedsBadge">?</span>' : "") +
         '<div class="zLabel">' + esc(obj.name) + "</div>";
@@ -1261,7 +1324,19 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
         kids.forEach(k => {
           const tile = document.createElement("span");
           tile.className = "zChildTile"; tile.textContent = k.name; tile.dataset.id = k.id;
-          tile.onclick = (ev) => { ev.stopPropagation(); countMode ? startCountingLocation(k) : selectObject(k.id); };
+          // A plain "click" on a span isn't reliably fired by every input
+          // path (same reason wireObjDrag uses pointerdown/up, not click) -
+          // pointerup after a same-element pointerdown is the reliable tap.
+          let tileDown = false;
+          tile.addEventListener("pointerdown", (ev) => { ev.stopPropagation(); tileDown = true; });
+          tile.addEventListener("pointerup", (ev) => {
+            ev.stopPropagation();
+            if (!tileDown) return;
+            tileDown = false;
+            if (countMode) startCountingLocation(k);
+            else if (pickedUpObjId) completePlacementOnObject(k);
+            else selectObject(k.id);
+          });
           strip.appendChild(tile);
         });
         el.appendChild(strip);
@@ -1283,25 +1358,22 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     if (containerType === "buggy" || containerType === "skid") return ["box", "bag"].includes(childType);
     return false;
   }
+  // A real tap-vs-drag decision always goes through pointerdown/move/up,
+  // never a bare "click" listener - a synthesized click on a plain div
+  // isn't reliable everywhere a real finger tap is, so every kind of tap
+  // (select, count, place-after-Move) is decided here, in one place, off
+  // the same pointerup "did it actually move" check.
   function wireObjDrag(el, obj) {
-    // While counting, a tap counts the location instead of selecting/moving
-    // it - map editing is Stage 1's job, not something to risk disturbing
-    // while someone is mid-count.
-    el.addEventListener("click", (ev) => {
-      if (!countMode) return;
-      ev.stopPropagation();
-      startCountingLocation(obj);
-    });
+    const canReposition = () => !countMode && !pickedUpObjId && obj.type !== "rackshelf";
     let dragging = false, startX = 0, startY = 0, origX = obj.x, origY = obj.y, moved = false;
     el.addEventListener("pointerdown", (ev) => {
       ev.stopPropagation();
-      if (countMode || obj.type === "rackshelf") return; // shelves are fixed to their rack
       dragging = true; moved = false;
       startX = ev.clientX; startY = ev.clientY; origX = obj.x; origY = obj.y;
-      el.setPointerCapture(ev.pointerId);
+      if (canReposition()) el.setPointerCapture(ev.pointerId);
     });
     el.addEventListener("pointermove", (ev) => {
-      if (!dragging) return;
+      if (!dragging || !canReposition()) return;
       const dx = (ev.clientX - startX) / zoneScale, dy = (ev.clientY - startY) / zoneScale;
       if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
       obj.x = origX + dx; obj.y = origY + dy;
@@ -1310,6 +1382,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     el.addEventListener("pointerup", async (ev) => {
       if (!dragging) return;
       dragging = false;
+      if (countMode) { startCountingLocation(obj); return; }
+      if (pickedUpObjId) { completePlacementOnObject(obj); return; }
       if (!moved) { selectObject(obj.id); return; }
       // Dropped onto another top-level object that accepts this type -> stack
       // it. Hit-tests against the actual rendered element's own bounding box
@@ -1332,25 +1406,121 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     });
   }
   // Background pan (drag on empty viewport, not on an object).
+  // Background pan with one finger, pinch-to-zoom with two. Pinch keeps the
+  // point between your two fingers anchored to the same spot on the map
+  // while the scale changes, the way every map/photo app does it.
   (function wireBackgroundPan() {
     const vp = $("zoneViewport");
     let panning = false, startX = 0, startY = 0, origX = zonePanX, origY = zonePanY;
+    const activePointers = new Map(); // pointerId -> {x,y}, screen coords
+    let pinchStartDist = 0, pinchStartScale = 1, pinchAnchorWorld = null;
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    function vpRelative(clientX, clientY) {
+      const r = vp.getBoundingClientRect();
+      return { x: clientX - r.left, y: clientY - r.top };
+    }
+    let bgMoved = false;
     vp.addEventListener("pointerdown", (ev) => {
+      activePointers.set(ev.pointerId, vpRelative(ev.clientX, ev.clientY));
+      if (activePointers.size === 2) {
+        panning = false;
+        const pts = Array.from(activePointers.values());
+        pinchStartDist = dist(pts[0], pts[1]);
+        pinchStartScale = zoneScale;
+        const m = mid(pts[0], pts[1]);
+        pinchAnchorWorld = { x: (m.x - zonePanX) / zoneScale, y: (m.y - zonePanY) / zoneScale };
+        return;
+      }
       if (ev.target !== vp && ev.target.id !== "zoneWorld") return;
-      panning = true; startX = ev.clientX; startY = ev.clientY; origX = zonePanX; origY = zonePanY;
+      const rel = vpRelative(ev.clientX, ev.clientY);
+      panning = true; bgMoved = false; startX = rel.x; startY = rel.y; origX = zonePanX; origY = zonePanY;
     });
     vp.addEventListener("pointermove", (ev) => {
+      if (activePointers.has(ev.pointerId)) activePointers.set(ev.pointerId, vpRelative(ev.clientX, ev.clientY));
+      if (activePointers.size === 2 && pinchStartDist > 0) {
+        const pts = Array.from(activePointers.values());
+        const newScale = Math.max(0.15, Math.min(3, pinchStartScale * (dist(pts[0], pts[1]) / pinchStartDist)));
+        const m = mid(pts[0], pts[1]);
+        zonePanX = m.x - pinchAnchorWorld.x * newScale;
+        zonePanY = m.y - pinchAnchorWorld.y * newScale;
+        zoneScale = newScale;
+        applyZoneTransform();
+        return;
+      }
       if (!panning) return;
-      zonePanX = origX + (ev.clientX - startX); zonePanY = origY + (ev.clientY - startY);
+      const rel = vpRelative(ev.clientX, ev.clientY);
+      if (Math.abs(rel.x - startX) > 3 || Math.abs(rel.y - startY) > 3) bgMoved = true;
+      zonePanX = origX + (rel.x - startX); zonePanY = origY + (rel.y - startY);
       applyZoneTransform();
     });
-    window.addEventListener("pointerup", () => { panning = false; });
+    // Tap-to-place (no "click" listener - see wireObjDrag's comment on why):
+    // a background pointerdown/up with no real movement in between, while a
+    // Move is pending, finishes it at that spot.
+    function endPointer(ev) {
+      const wasPanning = panning, wasTap = panning && !bgMoved;
+      activePointers.delete(ev.pointerId);
+      if (activePointers.size < 2) { pinchStartDist = 0; renderZoneMap(); }
+      if (!activePointers.size) panning = false;
+      if (wasPanning && wasTap && pickedUpObjId) {
+        const rel = vpRelative(ev.clientX, ev.clientY);
+        completePlacementAtWorld((rel.x - zonePanX) / zoneScale, (rel.y - zonePanY) / zoneScale);
+      }
+    }
+    vp.addEventListener("pointerup", endPointer);
+    vp.addEventListener("pointercancel", endPointer);
     vp.addEventListener("wheel", (ev) => {
       ev.preventDefault();
       zoneScale = Math.max(0.15, Math.min(3, zoneScale * (ev.deltaY < 0 ? 1.1 : 0.9)));
       applyZoneTransform(); renderZoneMap();
     }, { passive: false });
   })();
+
+  // ---- move by tap instead of drag (easier with a finger on a phone) ----
+  let pickedUpObjId = null;
+  async function placeAt(obj, worldX, worldY) {
+    obj.x = worldX - obj.w / 2; obj.y = worldY - obj.h / 2;
+    pickedUpObjId = null;
+    $("zMoveBanner").style.display = "none";
+    renderZoneMap();
+    try { await saveLayoutObjects([obj]); showToast(obj.name + " moved"); }
+    catch (e) { showToast("Could not save position: " + e.message, true); }
+  }
+  async function stackOnto(obj, target) {
+    obj.parentId = target.id;
+    obj.stackLevel = childrenOf(target.id).length;
+    pickedUpObjId = null;
+    $("zMoveBanner").style.display = "none";
+    renderZoneMap();
+    try { await saveLayoutObjects([obj]); showToast(obj.name + " placed on " + target.name); }
+    catch (e) { showToast("Could not save: " + e.message, true); }
+  }
+  function completePlacementAtWorld(worldX, worldY) {
+    const obj = layoutObjects.find(o => o.id === pickedUpObjId);
+    if (!obj) { pickedUpObjId = null; $("zMoveBanner").style.display = "none"; return; }
+    placeAt(obj, worldX, worldY);
+  }
+  function completePlacementOnObject(tappedObj) {
+    const obj = layoutObjects.find(o => o.id === pickedUpObjId);
+    if (!obj) { pickedUpObjId = null; $("zMoveBanner").style.display = "none"; return; }
+    if (tappedObj.id === obj.id) {
+      pickedUpObjId = null; $("zMoveBanner").style.display = "none";
+      showToast("Move cancelled"); renderZoneMap();
+      return;
+    }
+    if (containerAccepts(tappedObj.type, obj.type)) { stackOnto(obj, tappedObj); return; }
+    placeAt(obj, tappedObj.x + tappedObj.w / 2, tappedObj.y + tappedObj.h / 2);
+  }
+  function startMove(obj) {
+    pickedUpObjId = obj.id;
+    selectedObjId = null; $("zonePropsPanel").style.display = "none";
+    $("zMoveBanner").style.display = "flex";
+    $("zMoveBannerText").textContent = "Tap where to place " + obj.name;
+    renderZoneMap();
+  }
+  $("zMoveCancelBtn").onclick = () => {
+    pickedUpObjId = null; $("zMoveBanner").style.display = "none"; renderZoneMap();
+  };
 
   // ---- select / props / side view ---------------------------------------
   // Properties and side-view used to be two separate bottom-docked panels,
@@ -1368,6 +1538,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     const codesHere = latestEventsByLocation(obj.id);
     panel.innerHTML = '<button type="button" class="zCloseBtn" id="zPropsClose">Close</button>' +
       '<div class="field"><label>Name</label><input type="text" id="zPropsName" value="' + esc(obj.name) + '"></div>' +
+      (obj.type === "rackshelf" ? "" : '<div class="field row2"><div><label>Width</label><input type="number" id="zPropsW" min="10" value="' + Math.round(obj.w) + '"></div>' +
+        '<div><label>Height</label><input type="number" id="zPropsH" min="10" value="' + Math.round(obj.h) + '"></div></div>') +
       '<div class="field"><label><input type="checkbox" id="zPropsDaily"' + (obj.countDaily ? " checked" : "") + '> Count daily</label></div>' +
       ((obj.type === "buggy" || obj.type === "skid")
         ? '<div class="field"><label>Full qty (when completely full of loose material - leave blank to always type a qty instead)</label>' +
@@ -1377,11 +1549,16 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
         codesHere.map(e => '<label style="display:block"><input type="checkbox" class="zHomeCode" data-code="' + esc(e.code) + '"' +
           (obj.homeCodes.includes(e.code) ? " checked" : "") + '> ' + esc(e.code) + " (" + e.qty + " " + esc(e.unit) + ")</label>").join("") +
         "</div>" : "") +
+      (obj.type === "rackshelf" ? "" : '<button type="button" id="zPropsMove">Move</button>') +
       '<button type="button" id="zPropsSave">Save</button>' +
       '<div style="margin-top:10px;border-top:1px solid #dde3ea;padding-top:10px">' + sideViewHtml(obj) + "</div>";
     $("zPropsClose").onclick = () => { selectedObjId = null; panel.style.display = "none"; };
+    if ($("zPropsMove")) $("zPropsMove").onclick = () => startMove(obj);
     $("zPropsSave").onclick = async () => {
       obj.name = $("zPropsName").value.trim() || obj.name;
+      const wEl = $("zPropsW"), hEl = $("zPropsH");
+      if (wEl) obj.w = Math.max(10, Number(wEl.value) || obj.w);
+      if (hEl) obj.h = Math.max(10, Number(hEl.value) || obj.h);
       obj.countDaily = $("zPropsDaily").checked;
       obj.homeCodes = Array.from(panel.querySelectorAll(".zHomeCode:checked")).map(c => c.dataset.code);
       const fqEl = $("zPropsFullQty");
