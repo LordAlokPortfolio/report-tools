@@ -141,7 +141,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .zFillBar .zFillLevel{position:absolute;left:0;bottom:0;top:0;background:#4facfe}
 </style></head><body>
 <header><span>Buggy Material Log</span><span><button type="button" id="flipBtn" style="display:none">Flip</button><span id="src" class="badge off">NOT CONNECTED</span></span></header>
-<div id="buildInfo">Build: v10</div>
+<div id="buildInfo">Build: v11</div>
 <div id="toast"></div>
 <div id="auth">
   <div id="status">Loading...</div>
@@ -853,11 +853,55 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   // suggest moving the rest there, so each buggy ends up holding one code
   // instead of a mix. Read-only - fix a logged mistake from the normal
   // By Buggy view instead.
+  // One line, for planning purposes only: how many buggies are in use now
+  // vs. how many would still be in use once every suggested move below is
+  // made (a buggy "frees up" only once every code it holds has either
+  // moved away or was never split in the first place) - and the % that
+  // represents.
+  function reshuffleSpaceSavingsLine(merged) {
+    const buggyEntries = new Map();
+    merged.forEach(en => {
+      const b = en.buggy || "(No buggy #)";
+      if (!buggyEntries.has(b)) buggyEntries.set(b, []);
+      buggyEntries.get(b).push(en);
+    });
+    const totalBefore = buggyEntries.size;
+    if (!totalBefore) return "";
+
+    const groups = new Map();
+    merged.filter(en => isCombinableUom(en.uom)).forEach(en => {
+      const uom = String(en.uom || "").trim();
+      const key = en.code + "||" + uom.toLowerCase();
+      if (!groups.has(key)) groups.set(key, new Map());
+      const g = groups.get(key);
+      const buggy = en.buggy || "(No buggy #)";
+      g.set(buggy, (g.get(buggy) || 0) + (Number(en.qty) || 0));
+    });
+    const movedAway = new Set(); // "buggy||code||uom" that gets moved out entirely
+    for (const [key, perBuggy] of groups) {
+      if (perBuggy.size <= 1) continue;
+      const rows = Array.from(perBuggy.entries()).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
+      rows.slice(1).forEach(([buggy]) => movedAway.add(buggy + "||" + key));
+    }
+    let after = 0;
+    for (const [buggy, ens] of buggyEntries) {
+      const staysPut = ens.some(en => {
+        if (!isCombinableUom(en.uom)) return true;
+        const key = en.code + "||" + String(en.uom || "").trim().toLowerCase();
+        return !movedAway.has(buggy + "||" + key);
+      });
+      if (staysPut) after++;
+    }
+    const pct = Math.round((1 - after / totalBefore) * 100);
+    return totalBefore + " buggies in use now &rarr; " + after + " after this reshuffle (" + pct + "% space saved)";
+  }
+
   function renderReshuffleSuggestions(merged) {
     const list = $("entryList");
+    const summaryLine = '<div style="font-size:12px;color:#5b6b7c;margin-bottom:10px">' + reshuffleSpaceSavingsLine(merged) + "</div>";
     const visible = merged.filter(en => isCombinableUom(en.uom));
     if (!visible.length) {
-      list.innerHTML = '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No Bags/Box entries yet - reshuffle only works on combinable units.</div>';
+      list.innerHTML = summaryLine + '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No Bags/Box entries yet - reshuffle only works on combinable units.</div>';
       return;
     }
 
@@ -876,11 +920,11 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     const keys = Array.from(groups.keys()).filter(k => groups.get(k).perBuggy.size > 1);
     keys.sort((a, b) => groups.get(b).latest.localeCompare(groups.get(a).latest));
     if (!keys.length) {
-      list.innerHTML = '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No codes split across multiple buggies yet - nothing to reshuffle.</div>';
+      list.innerHTML = summaryLine + '<div style="color:#8a97a3;font-size:13px;padding:8px 0">No codes split across multiple buggies yet - nothing to reshuffle.</div>';
       return;
     }
 
-    list.innerHTML = keys.map(key => {
+    list.innerHTML = summaryLine + keys.map(key => {
       const g = groups.get(key);
       // Target buggy = whichever already holds the most - move everything else into it.
       const rows = Array.from(g.perBuggy.entries())
