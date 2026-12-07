@@ -64,6 +64,43 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .entryRow .delBtn{font-size:12px;color:#c0392b;border:1px solid #c0392b;background:#fff;border-radius:6px;padding:6px 10px}
 #reloadCatalogBtn{font-size:12px;color:#5b6b7c;text-align:center;display:block;margin-top:16px}
 #flipBtn{font-size:11px;padding:4px 9px;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;border-radius:12px;margin-right:8px}
+/* ===================== CYCLE COUNT (unlocked, everyday screen) ===================== */
+#ccScreen{display:none;position:fixed;inset:0;background:#f5f6f8;z-index:40;flex-direction:column;overflow-y:auto;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
+#ccScreen.show{display:flex}
+#ccTopBar{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:16px;margin-bottom:10px}
+#ccTopBar button{font-size:13px;padding:7px 12px;border:1px solid #9aa7b5;background:#fff;border-radius:7px}
+#ccCounterLabel{font-size:11px;font-weight:400;color:#5b6b7c;margin-left:8px}
+#ccCategoryPick{margin-bottom:12px}
+#ccCategoryPick label{display:block;font-size:12px;font-weight:700;color:#5b6b7c;margin-bottom:4px}
+#ccCategorySelect{width:100%;height:46px;padding:0 10px;font-size:15px;border:1px solid #9aa7b5;border-radius:8px}
+#ccCounterBox,#ccSetupBox{background:#fff;border:1px solid #dde3ea;border-radius:8px;padding:12px;margin-bottom:12px;position:relative}
+#ccCounterNames{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#ccCounterNames button{font-size:13px;font-weight:700;padding:8px 12px;border:1px solid #9aa7b5;background:#fff;border-radius:7px}
+#ccCounterNames button.active{background:#1d2733;color:#fff}
+#ccAreaTabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.ccAreaTab{font-size:13px;font-weight:700;padding:9px 12px;border:1px solid #9aa7b5;background:#fff;border-radius:16px}
+.ccAreaTab.active{background:#1e5a96;color:#fff;border-color:#1e5a96}
+.ccAreaTab.covered::after{content:" \2713"}
+#ccResultsList,#ccJrResults{max-height:220px;overflow-y:auto;border:1px solid #dde3ea;border-radius:8px;margin-top:6px;background:#fff;display:none}
+#ccSelectedCard{background:#fff;border:1px solid #1e5a96;border-radius:8px;padding:10px;margin-top:8px}
+#ccSaveBtn{display:block;width:100%;font-size:16px;font-weight:700;padding:14px;border:none;border-radius:8px;background:#2e9e5b;color:#fff;margin:10px 0}
+#ccSaveBtn:disabled{opacity:.5}
+#ccJustReceivedToggle{margin:8px 0;font-size:13px}
+#ccJustReceivedBox{background:#fff3e0;border:1px solid #c47f17;border-radius:8px;padding:10px;margin-bottom:12px}
+#ccEntryList{margin:10px 0}
+#ccCheckBtn{width:100%;font-size:14px;font-weight:700;padding:12px;border:1px solid #1e5a96;background:#fff;color:#1e5a96;border-radius:8px}
+#ccCoverageResult{margin-top:10px;font-size:13px}
+#ccExportBox{background:#e8f5e9;border:1px solid #2e9e5b;border-radius:8px;padding:12px;margin-top:10px}
+#ccExportBtn{width:100%;font-size:15px;font-weight:700;padding:12px;border:none;background:#2e9e5b;color:#fff;border-radius:8px;margin-top:8px}
+#ccSetupBox textarea{width:100%;font-family:monospace;font-size:12px;border:1px solid #9aa7b5;border-radius:6px;padding:6px;margin-bottom:6px}
+#ccCategoryList{font-size:13px;margin-bottom:10px}
+#ccCategoryList .ccCatRow{padding:6px 0;border-bottom:1px solid #eef2f6}
+#ccSetupScreen{display:none;position:fixed;inset:0;background:#f5f6f8;z-index:45;flex-direction:column;overflow-y:auto;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
+#ccSetupScreen.show{display:flex}
+#ccSetupTopBar{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:16px;margin-bottom:10px}
+#ccSetupTopBar button{font-size:13px;padding:7px 12px;border:1px solid #9aa7b5;background:#fff;border-radius:7px}
+#ccSetupScreen #ccSetupBox{background:#fff;border:1px solid #dde3ea;border-radius:8px;padding:12px}
+
 /* ===================== ZONE COUNT (back side) ===================== */
 #zoneScreen{display:none;position:fixed;inset:0;background:#f5f6f8;z-index:50;flex-direction:column}
 #zoneScreen.show{display:flex}
@@ -141,7 +178,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .zFillBar .zFillLevel{position:absolute;left:0;bottom:0;top:0;background:#4facfe}
 </style></head><body>
 <header><span>Buggy Material Log</span><span><button type="button" id="flipBtn" style="display:none">Flip</button><span id="src" class="badge off">NOT CONNECTED</span></span></header>
-<div id="buildInfo">Build: v11</div>
+<div id="buildInfo">Build: v13</div>
 <div id="toast"></div>
 <div id="auth">
   <div id="status">Loading...</div>
@@ -190,11 +227,86 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     <div id="syncStatus"></div>
     <div id="groupToggle">
       <button type="button" class="groupBtn" id="reshuffleBtn">Reshuffle</button>
+      <button type="button" class="groupBtn" id="cycleCountBtn">Cycle Count</button>
+      <button type="button" class="groupBtn" id="ccSetupOpenBtn">Cycle Count Setup</button>
     </div>
     <div id="entryList"></div>
   </div>
 
   <a href="#" id="reloadCatalogBtn">Reload catalog from OneDrive</a>
+</div>
+
+<div id="ccScreen">
+  <div id="ccTopBar">
+    <span>Cycle Count<span id="ccCounterLabel"></span></span>
+    <button type="button" id="ccCloseBtn">Close</button>
+  </div>
+
+  <div id="ccCategoryPick">
+    <label>Category</label>
+    <select id="ccCategorySelect"><option value="">Choose a category...</option></select>
+  </div>
+
+  <div id="ccCounterBox" style="display:none">
+    <p>Who's counting?</p>
+    <div id="ccCounterNames"></div>
+    <div class="field"><label>Other</label><input type="text" id="ccCounterOther" placeholder="Type a name"></div>
+    <button type="button" id="ccCounterSave">Start</button>
+  </div>
+
+  <div id="ccBody" style="display:none">
+    <div id="ccAreaTabs"></div>
+
+    <div class="field"><label>Search code</label>
+      <input type="text" id="ccSearchInput" placeholder="Type part of the inventory ID...">
+      <div id="ccResultsList"></div>
+    </div>
+    <div id="ccSelectedCard" style="display:none">
+      <div class="code" id="ccSelCode"></div>
+      <div class="name" id="ccSelName"></div>
+      <a href="#" id="ccClearSelBtn">Change code</a>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Qty</label><input type="number" id="ccQtyInput" inputmode="decimal" min="0" step="any"></div>
+      <div class="field"><label>Unit</label><input type="text" id="ccUomInput"></div>
+    </div>
+    <button type="button" id="ccSaveBtn" disabled>Save Entry</button>
+
+    <div id="ccJustReceivedToggle"><a href="#" id="ccJrToggleLink">+ Just received today</a></div>
+    <div id="ccJustReceivedBox" style="display:none">
+      <div class="field"><label>Code</label><input type="text" id="ccJrSearch" placeholder="Type part of the inventory ID...">
+        <div id="ccJrResults"></div>
+      </div>
+      <div class="field"><label>Qty</label><input type="number" id="ccJrQty" step="any"></div>
+      <button type="button" id="ccJrSave">Save received item</button>
+    </div>
+
+    <div id="ccEntryList"></div>
+
+    <button type="button" id="ccCheckBtn">Check coverage</button>
+    <div id="ccCoverageResult"></div>
+    <div id="ccExportBox" style="display:none">
+      <p>All expected codes counted - ready for export.</p>
+      <button type="button" id="ccExportBtn">Copy export rows</button>
+    </div>
+  </div>
+</div>
+
+<div id="ccSetupScreen">
+  <div id="ccSetupTopBar">
+    <span>Cycle Count Setup</span>
+    <button type="button" id="ccSetupLockBtn">Lock</button>
+  </div>
+  <div id="ccSetupBox">
+    <h3>Categories</h3>
+    <div id="ccCategoryList"></div>
+    <p>Paste rows: Category, Area (one per line, in the order counters should visit them). Re-pasting a category replaces its area list.</p>
+    <textarea id="ccAreasPaste" rows="4" placeholder="Patio Vision, Staging&#10;Patio Vision, Production Line 1"></textarea>
+    <button type="button" id="ccAreasSave">Save areas</button>
+    <p>Paste rows: Category, Code (the master list of SKUs expected for that category). Re-pasting a category replaces its SKU list.</p>
+    <textarea id="ccSkusPaste" rows="4" placeholder="Patio Vision, ALM-100&#10;Patio Vision, ALM-200"></textarea>
+    <button type="button" id="ccSkusSave">Save expected SKUs</button>
+  </div>
 </div>
 
 <div id="zoneScreen">
@@ -315,6 +427,29 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   const COUNTER_NAMES = ["Alok", "Counter 1", "Counter 2"];
   const COUNTER_SESSION_KEY = "bmlCounterName";
   const EIGHTHS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+
+  // =====================================================================
+  // CYCLE COUNT (unlocked, everyday screen) constants
+  // =====================================================================
+  // One row per category+area, AreaOrder giving the visiting order.
+  const CC_CATEGORIES_SHEET_NAME = "CC Categories";
+  const CC_CATEGORIES_HEADER = ["Category", "AreaOrder", "Area"];
+  // The master list of SKUs expected for each category - maintained by
+  // whoever sets this up, not derived from what's been counted.
+  const CC_EXPECTED_SHEET_NAME = "CC Expected SKUs";
+  const CC_EXPECTED_HEADER = ["Category", "Code"];
+  // Every logged cycle-count entry, across every category/area, forever -
+  // this is the permanent backup; CC State below is what actually resets
+  // a category's "current run" after an export.
+  const CC_LOG_SHEET_NAME = "Cycle Count Log";
+  const CC_LOG_HEADER = ["Timestamp", "Counter", "Category", "Area", "Code", "Name", "Qty", "Unit"];
+  const CC_STATE_SHEET_NAME = "CC State";
+  const CC_STATE_HEADER = ["Category", "LastExportTimestamp"];
+  // Its own independent lock, nothing to do with Zone Count's - empty
+  // until you set a key the same way as Zone Count's (see ZONE_KEY_HASH's
+  // comment above for the exact console snippet to generate the hash).
+  const CC_SETUP_KEY_HASH = "";
+  const CC_SETUP_UNLOCK_KEY = "bmlCCSetupUnlocked";
   // Empty = the back side is locked for everyone. To set your own key: open
   // this page, open the browser console, and run:
   //   crypto.subtle.digest("SHA-256", new TextEncoder().encode("your long phrase here"))
@@ -518,7 +653,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   // =====================================================================
   let catalog = [];
   function norm(h) { return String(h === null || h === undefined ? "" : h).trim().toLowerCase(); }
-  const NON_CATALOG_SHEET_NAMES = [LOG_SHEET_NAME, LAYOUT_SHEET_NAME, LOCATION_LOG_SHEET_NAME, NEEDS_CODE_SHEET_NAME, NEEDS_REVIEW_SHEET_NAME];
+  const NON_CATALOG_SHEET_NAMES = [LOG_SHEET_NAME, LAYOUT_SHEET_NAME, LOCATION_LOG_SHEET_NAME, NEEDS_CODE_SHEET_NAME, NEEDS_REVIEW_SHEET_NAME,
+    CC_CATEGORIES_SHEET_NAME, CC_EXPECTED_SHEET_NAME, CC_LOG_SHEET_NAME, CC_STATE_SHEET_NAME];
   function parseCatalogWorkbook(wb) {
     const sheetName = wb.SheetNames.find(n => !NON_CATALOG_SHEET_NAMES.includes(n)) || wb.SheetNames[0];
     const ws = wb.Sheets[sheetName];
@@ -2144,6 +2280,385 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       $("zCountChange").onclick = () => { countStep = 2; renderCountPanel(); };
     }
   }
+
+  // =====================================================================
+  // CYCLE COUNT - unlocked everyday screen. Reuses catalog search, graph(),
+  // ensureXLSX()/fetchCatalogArrayBuffer(), readSheetRows() and the
+  // conflict-safe eTag-retry save pattern already built for Zone Count,
+  // but is otherwise a separate subsystem with its own 4 sheets - no map,
+  // no shapes, no lock. Setup (categories/areas/expected SKUs) lives
+  // inside the locked Zone Count screen; counting itself is open to anyone.
+  // =====================================================================
+  let ccCategories = new Map();   // category -> [area1, area2, ...] in visiting order
+  let ccExpectedSkus = new Map(); // category -> Set(code)
+  let ccLogEntries = [];          // {timestamp,counter,category,area,code,name,qty,unit}
+  let ccState = new Map();        // category -> last export timestamp (ISO string, or absent)
+  let ccLoaded = false;
+  let ccActiveCategory = null, ccActiveArea = null, ccCounterName = null;
+  let ccSelected = null, ccJrSelected = null;
+
+  function parseCCCategoriesRows(rows) {
+    const raw = new Map();
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i]; if (!r || !r[0] || !r[2]) continue;
+      const cat = String(r[0]), order = Number(r[1]) || 0, area = String(r[2]);
+      if (!raw.has(cat)) raw.set(cat, []);
+      raw.get(cat).push({ order, area });
+    }
+    const out = new Map();
+    for (const [cat, arr] of raw) { arr.sort((a, b) => a.order - b.order); out.set(cat, arr.map(x => x.area)); }
+    return out;
+  }
+  function parseCCExpectedRows(rows) {
+    const out = new Map();
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i]; if (!r || !r[0]) continue;
+      const cat = String(r[0]), code = String(r[1] || "").trim(); if (!code) continue;
+      if (!out.has(cat)) out.set(cat, new Set());
+      out.get(cat).add(code);
+    }
+    return out;
+  }
+  function parseCCLogRows(rows) {
+    const out = [];
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i]; if (!r || !r[4]) continue;
+      out.push({
+        timestamp: String(r[0] || ""), counter: String(r[1] || ""), category: String(r[2] || ""), area: String(r[3] || ""),
+        code: String(r[4] || ""), name: String(r[5] || ""), qty: Number(r[6]) || 0, unit: String(r[7] || ""),
+      });
+    }
+    return out;
+  }
+  function ccLogEntryToRow(e) { return [e.timestamp, e.counter || "", e.category, e.area, e.code, e.name || "", e.qty, e.unit || ""]; }
+  function parseCCStateRows(rows) {
+    const out = new Map();
+    for (let i = 1; i < rows.length; i++) { const r = rows[i]; if (!r || !r[0]) continue; out.set(String(r[0]), String(r[1] || "")); }
+    return out;
+  }
+
+  async function loadCCData() {
+    await ensureXLSX();
+    const buf = await fetchCatalogArrayBuffer();
+    const wb = XLSX.read(buf, { type: "array" });
+    ccCategories = parseCCCategoriesRows(readSheetRows(wb, CC_CATEGORIES_SHEET_NAME, CC_CATEGORIES_HEADER));
+    ccExpectedSkus = parseCCExpectedRows(readSheetRows(wb, CC_EXPECTED_SHEET_NAME, CC_EXPECTED_HEADER));
+    ccLogEntries = parseCCLogRows(readSheetRows(wb, CC_LOG_SHEET_NAME, CC_LOG_HEADER));
+    ccState = parseCCStateRows(readSheetRows(wb, CC_STATE_SHEET_NAME, CC_STATE_HEADER));
+    ccLoaded = true;
+  }
+  async function ccSaveData(applyMutation) {
+    await ensureXLSX();
+    let lastErr;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const meta = await graph(`/drives/${targetFolder.driveId}/items/${catalogFile.id}?$select=eTag`);
+      const buf = await fetchCatalogArrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      const catRows = readSheetRows(wb, CC_CATEGORIES_SHEET_NAME, CC_CATEGORIES_HEADER);
+      const expRows = readSheetRows(wb, CC_EXPECTED_SHEET_NAME, CC_EXPECTED_HEADER);
+      const logRows = readSheetRows(wb, CC_LOG_SHEET_NAME, CC_LOG_HEADER);
+      const stateRows = readSheetRows(wb, CC_STATE_SHEET_NAME, CC_STATE_HEADER);
+      const result = applyMutation(catRows, expRows, logRows, stateRows);
+      const sheets = [
+        [CC_CATEGORIES_SHEET_NAME, result.catRows], [CC_EXPECTED_SHEET_NAME, result.expRows],
+        [CC_LOG_SHEET_NAME, result.logRows], [CC_STATE_SHEET_NAME, result.stateRows],
+      ];
+      for (const [name, rows] of sheets) {
+        wb.Sheets[name] = XLSX.utils.aoa_to_sheet(rows);
+        if (!wb.SheetNames.includes(name)) wb.SheetNames.push(name);
+      }
+      const outArr = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+      const outBlob = new Blob([outArr], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      try {
+        await graph(`/drives/${targetFolder.driveId}/items/${catalogFile.id}/content`, "PUT", outBlob, null, { "if-match": meta.eTag });
+        ccCategories = parseCCCategoriesRows(result.catRows);
+        ccExpectedSkus = parseCCExpectedRows(result.expRows);
+        ccLogEntries = parseCCLogRows(result.logRows);
+        ccState = parseCCStateRows(result.stateRows);
+        return;
+      } catch (e) {
+        lastErr = e;
+        if (e.status === 412) continue;
+        throw e;
+      }
+    }
+    throw lastErr || new Error("Could not save after 3 attempts.");
+  }
+
+  // ---- setup - its own locked screen, fully separate from Zone Count ----
+  function ccSetupUnlocked() {
+    try { return localStorage.getItem(CC_SETUP_UNLOCK_KEY) === "1"; } catch (e) { return false; }
+  }
+  async function tryUnlockCCSetup() {
+    if (!CC_SETUP_KEY_HASH) { alert("Cycle Count Setup has no key set yet - ask whoever set up this tool."); return false; }
+    const entered = prompt("Enter the Cycle Count Setup key:");
+    if (entered === null) return false;
+    const hash = await sha256Hex(entered);
+    if (hash !== CC_SETUP_KEY_HASH) { alert("Wrong key."); return false; }
+    try { localStorage.setItem(CC_SETUP_UNLOCK_KEY, "1"); } catch (e) { /* ignore */ }
+    return true;
+  }
+  $("ccSetupOpenBtn").onclick = async () => {
+    if (!(ccSetupUnlocked() || await tryUnlockCCSetup())) return;
+    if (!ccLoaded) { try { await loadCCData(); } catch (e) { showToast("Could not load: " + e.message, true); return; } }
+    renderCCSetup();
+    $("ccSetupScreen").classList.add("show");
+  };
+  $("ccSetupLockBtn").onclick = () => {
+    try { localStorage.removeItem(CC_SETUP_UNLOCK_KEY); } catch (e) { /* ignore */ }
+    $("ccSetupScreen").classList.remove("show");
+  };
+  function renderCCSetup() {
+    $("ccCategoryList").innerHTML = Array.from(ccCategories.keys()).map(cat => {
+      const areas = ccCategories.get(cat) || [];
+      const skuCount = (ccExpectedSkus.get(cat) || new Set()).size;
+      return '<div class="ccCatRow"><b>' + esc(cat) + "</b>: " + areas.map(esc).join(" &rarr; ") + " (" + skuCount + " expected SKUs)</div>";
+    }).join("") || '<div style="color:#8a97a3">No categories set up yet.</div>';
+  }
+  $("ccAreasSave").onclick = async () => {
+    const text = $("ccAreasPaste").value.trim();
+    if (!text) return;
+    const byCat = new Map();
+    text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(line => {
+      const [cat, area] = line.split(/\t|,/).map(p => p.trim());
+      if (!cat || !area) return;
+      if (!byCat.has(cat)) byCat.set(cat, []);
+      byCat.get(cat).push(area);
+    });
+    if (!byCat.size) { showToast("Could not read any rows - check Category, Area.", true); return; }
+    try {
+      await ccSaveData((catRows, expRows, logRows, stateRows) => {
+        const kept = catRows.filter((r, i) => i === 0 || !byCat.has(String(r[0])));
+        for (const [cat, areas] of byCat) areas.forEach((area, i) => kept.push([cat, i + 1, area]));
+        return { catRows: kept, expRows, logRows, stateRows };
+      });
+      $("ccAreasPaste").value = "";
+      renderCCSetup();
+      showToast("Areas saved for " + byCat.size + " categor" + (byCat.size === 1 ? "y" : "ies"));
+    } catch (e) { showToast("Could not save: " + e.message, true); }
+  };
+  $("ccSkusSave").onclick = async () => {
+    const text = $("ccSkusPaste").value.trim();
+    if (!text) return;
+    const byCat = new Map();
+    text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(line => {
+      const [cat, code] = line.split(/\t|,/).map(p => p.trim());
+      if (!cat || !code) return;
+      if (!byCat.has(cat)) byCat.set(cat, new Set());
+      byCat.get(cat).add(code);
+    });
+    if (!byCat.size) { showToast("Could not read any rows - check Category, Code.", true); return; }
+    try {
+      await ccSaveData((catRows, expRows, logRows, stateRows) => {
+        const kept = expRows.filter((r, i) => i === 0 || !byCat.has(String(r[0])));
+        for (const [cat, codes] of byCat) codes.forEach(code => kept.push([cat, code]));
+        return { catRows, expRows: kept, logRows, stateRows };
+      });
+      $("ccSkusPaste").value = "";
+      renderCCSetup();
+      showToast("Expected SKUs saved for " + byCat.size + " categor" + (byCat.size === 1 ? "y" : "ies"));
+    } catch (e) { showToast("Could not save: " + e.message, true); }
+  };
+
+  // ---- counting flow (unlocked) -------------------------------------------
+  function ccRunStartTimestamp() { return ccState.get(ccActiveCategory) || ""; }
+  function populateCCCategorySelect() {
+    const sel = $("ccCategorySelect");
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">Choose a category...</option>' +
+      Array.from(ccCategories.keys()).map(c => '<option value="' + esc(c) + '">' + esc(c) + "</option>").join("");
+    if (cur) sel.value = cur;
+  }
+  $("cycleCountBtn").onclick = async () => {
+    if (!ccLoaded) { try { await loadCCData(); } catch (e) { showToast("Could not load: " + e.message, true); return; } }
+    populateCCCategorySelect();
+    $("ccScreen").classList.add("show");
+  };
+  $("ccCloseBtn").onclick = () => { $("ccScreen").classList.remove("show"); };
+
+  function ensureCCCounterName(onReady) {
+    try { ccCounterName = sessionStorage.getItem(COUNTER_SESSION_KEY) || null; } catch (e) { /* ignore */ }
+    if (ccCounterName) { $("ccCounterLabel").textContent = " - " + ccCounterName; onReady(); return; }
+    const box = $("ccCounterBox");
+    box.style.display = "block";
+    $("ccCounterNames").innerHTML = COUNTER_NAMES.map(n => '<button type="button" data-name="' + esc(n) + '">' + esc(n) + "</button>").join("");
+    $("ccCounterNames").querySelectorAll("button").forEach(btn => btn.onclick = () => {
+      $("ccCounterNames").querySelectorAll("button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      $("ccCounterOther").value = ""; $("ccCounterOther").dataset.picked = btn.dataset.name;
+    });
+    $("ccCounterSave").onclick = () => {
+      const typed = $("ccCounterOther").value.trim();
+      const picked = $("ccCounterOther").dataset.picked || "";
+      const name = typed || picked;
+      if (!name) { alert("Pick a name or type one."); return; }
+      ccCounterName = name;
+      try { sessionStorage.setItem(COUNTER_SESSION_KEY, name); } catch (e) { /* ignore */ }
+      box.style.display = "none";
+      $("ccCounterLabel").textContent = " - " + name;
+      onReady();
+    };
+  }
+  $("ccCategorySelect").onchange = () => {
+    const cat = $("ccCategorySelect").value;
+    if (!cat) { $("ccBody").style.display = "none"; return; }
+    ccActiveCategory = cat; ccActiveArea = null;
+    ensureCCCounterName(() => {
+      renderCCAreaTabs();
+      $("ccBody").style.display = "block";
+      renderCCEntryList();
+      $("ccCoverageResult").innerHTML = "";
+      $("ccExportBox").style.display = "none";
+    });
+  };
+  function renderCCAreaTabs() {
+    const areas = ccCategories.get(ccActiveCategory) || [];
+    if (!ccActiveArea || !areas.includes(ccActiveArea)) ccActiveArea = areas[0] || null;
+    $("ccAreaTabs").innerHTML = areas.map(a =>
+      '<button type="button" class="ccAreaTab' + (a === ccActiveArea ? " active" : "") + '" data-area="' + esc(a) + '">' + esc(a) + "</button>"
+    ).join("") || '<div style="color:#8a97a3;font-size:13px">No areas set up for this category yet - ask whoever set up Cycle Count.</div>';
+    $("ccAreaTabs").querySelectorAll(".ccAreaTab").forEach(btn => btn.onclick = () => {
+      ccActiveArea = btn.dataset.area; renderCCAreaTabs(); renderCCEntryList();
+    });
+  }
+  $("ccSearchInput").oninput = () => {
+    const t = $("ccSearchInput").value.trim().toLowerCase();
+    const results = $("ccResultsList");
+    if (!t) { results.style.display = "none"; results.innerHTML = ""; return; }
+    const matches = catalog.filter(c => c.code.toLowerCase().includes(t)).slice(0, 30);
+    if (!matches.length) { results.style.display = "none"; results.innerHTML = ""; return; }
+    results.style.display = "block";
+    results.innerHTML = matches.map((c, i) => '<div class="resultRow" data-i="' + i + '">' + esc(c.code) + (c.name ? " - " + esc(c.name) : "") + "</div>").join("");
+    results.querySelectorAll(".resultRow").forEach((el, i) => el.onclick = () => ccSelectCode(matches[i]));
+  };
+  function ccSelectCode(row) {
+    ccSelected = row;
+    $("ccSelCode").textContent = row.code;
+    $("ccSelName").textContent = row.name || "";
+    $("ccUomInput").value = row.uom || "";
+    $("ccSelectedCard").style.display = "block";
+    $("ccResultsList").style.display = "none";
+    $("ccSearchInput").value = "";
+    $("ccQtyInput").focus();
+    ccUpdateSaveEnabled();
+  }
+  $("ccClearSelBtn").onclick = (e) => { e.preventDefault(); ccSelected = null; $("ccSelectedCard").style.display = "none"; ccUpdateSaveEnabled(); };
+  $("ccQtyInput").oninput = ccUpdateSaveEnabled;
+  function ccUpdateSaveEnabled() {
+    const qty = $("ccQtyInput").value;
+    $("ccSaveBtn").disabled = !(ccSelected && ccActiveArea && qty !== "" && Number(qty) > 0);
+  }
+  $("ccSaveBtn").onclick = async () => {
+    if (!ccSelected || !ccActiveArea) return;
+    const qty = Number($("ccQtyInput").value);
+    if (!qty) return;
+    const entry = {
+      timestamp: new Date().toISOString(), counter: ccCounterName, category: ccActiveCategory, area: ccActiveArea,
+      code: ccSelected.code, name: ccSelected.name, qty, unit: $("ccUomInput").value.trim() || ccSelected.uom || "",
+    };
+    ccLogEntries.push(entry);
+    renderCCEntryList();
+    ccSelected = null; $("ccSelectedCard").style.display = "none"; $("ccQtyInput").value = ""; $("ccUomInput").value = ""; ccUpdateSaveEnabled();
+    try {
+      await ccSaveData((catRows, expRows, logRows, stateRows) => { logRows.push(ccLogEntryToRow(entry)); return { catRows, expRows, logRows, stateRows }; });
+      showToast("Saved " + entry.code);
+    } catch (e) { showToast("Could not save: " + e.message, true); }
+  };
+  function renderCCEntryList() {
+    const list = $("ccEntryList");
+    const since = ccRunStartTimestamp();
+    const mine = ccLogEntries.filter(e => e.category === ccActiveCategory && e.timestamp > since);
+    if (!mine.length) { list.innerHTML = '<div style="color:#8a97a3;font-size:13px">No entries yet this cycle.</div>'; return; }
+    list.innerHTML = mine.slice().reverse().slice(0, 30).map(e =>
+      '<div class="entryRow"><div class="info"><div class="code">' + esc(e.code) + " &middot; " + esc(e.area) + '</div>' +
+      '<div class="meta">' + esc(e.name || "") + " &middot; Qty " + esc(e.qty) + (e.unit ? " " + esc(e.unit) : "") + "</div></div></div>"
+    ).join("");
+  }
+
+  // ---- just received (counts toward whichever category is active) -------
+  $("ccJrToggleLink").onclick = (e) => {
+    e.preventDefault();
+    const box = $("ccJustReceivedBox");
+    box.style.display = box.style.display === "none" ? "block" : "none";
+  };
+  $("ccJrSearch").oninput = () => {
+    const t = $("ccJrSearch").value.trim().toLowerCase();
+    const results = $("ccJrResults");
+    if (!t) { results.style.display = "none"; results.innerHTML = ""; return; }
+    const matches = catalog.filter(c => c.code.toLowerCase().includes(t)).slice(0, 20);
+    results.style.display = matches.length ? "block" : "none";
+    results.innerHTML = matches.map((c, i) => '<div class="resultRow" data-i="' + i + '">' + esc(c.code) + (c.name ? " - " + esc(c.name) : "") + "</div>").join("");
+    results.querySelectorAll(".resultRow").forEach((el, i) => el.onclick = () => {
+      ccJrSelected = matches[i]; $("ccJrSearch").value = matches[i].code; results.innerHTML = ""; results.style.display = "none";
+    });
+  };
+  $("ccJrSave").onclick = async () => {
+    if (!ccJrSelected) { showToast("Pick a code.", true); return; }
+    const qty = Number($("ccJrQty").value);
+    if (!qty) { showToast("Enter a qty.", true); return; }
+    const entry = {
+      timestamp: new Date().toISOString(), counter: ccCounterName, category: ccActiveCategory, area: "Just Received",
+      code: ccJrSelected.code, name: ccJrSelected.name, qty, unit: ccJrSelected.uom || "",
+    };
+    ccLogEntries.push(entry);
+    $("ccJrSearch").value = ""; $("ccJrQty").value = ""; ccJrSelected = null;
+    renderCCEntryList();
+    try {
+      await ccSaveData((catRows, expRows, logRows, stateRows) => { logRows.push(ccLogEntryToRow(entry)); return { catRows, expRows, logRows, stateRows }; });
+      showToast("Received item saved");
+    } catch (e) { showToast("Could not save: " + e.message, true); }
+  };
+
+  // ---- coverage + export --------------------------------------------------
+  $("ccCheckBtn").onclick = () => {
+    const expected = Array.from(ccExpectedSkus.get(ccActiveCategory) || []);
+    const since = ccRunStartTimestamp();
+    const seen = new Set(ccLogEntries.filter(e => e.category === ccActiveCategory && e.timestamp > since).map(e => e.code));
+    const missing = expected.filter(code => !seen.has(code));
+    if (!expected.length) {
+      $("ccCoverageResult").innerHTML = '<div style="color:#8a97a3">No expected SKUs set up for this category yet.</div>';
+      $("ccExportBox").style.display = "none";
+    } else if (missing.length) {
+      $("ccCoverageResult").innerHTML = '<div style="color:#c0392b;font-weight:700">Missing ' + missing.length + ": " + missing.map(esc).join(", ") + "</div>";
+      $("ccExportBox").style.display = "none";
+    } else {
+      $("ccCoverageResult").innerHTML = '<div style="color:#2e9e5b;font-weight:700">All expected codes counted.</div>';
+      $("ccExportBox").style.display = "block";
+    }
+  };
+  $("ccExportBtn").onclick = async () => {
+    const since = ccRunStartTimestamp();
+    const mine = ccLogEntries.filter(e => e.category === ccActiveCategory && e.timestamp > since);
+    const totals = new Map(); // code -> {name, qty, unit}
+    mine.forEach(e => {
+      if (!totals.has(e.code)) totals.set(e.code, { name: e.name, qty: 0, unit: e.unit });
+      totals.get(e.code).qty += Number(e.qty) || 0;
+    });
+    const today = new Date();
+    const dateStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+    let tsv = "Code\tName\tQty\tUnit\tCategory\tDate\n";
+    for (const [code, t] of totals) tsv += [code, t.name, t.qty, t.unit, ccActiveCategory, dateStr].join("\t") + "\n";
+    try {
+      await navigator.clipboard.writeText(tsv);
+      showToast("Copied " + totals.size + " rows to clipboard");
+    } catch (e) {
+      $("ccCoverageResult").innerHTML += '<p>Could not copy automatically - select and copy this:</p>' +
+        '<textarea style="width:100%;height:120px">' + esc(tsv) + "</textarea>";
+      return;
+    }
+    try {
+      await ccSaveData((catRows, expRows, logRows, stateRows) => {
+        const nowIso = new Date().toISOString();
+        const idx = stateRows.findIndex((r, i) => i > 0 && String(r[0]) === ccActiveCategory);
+        if (idx === -1) stateRows.push([ccActiveCategory, nowIso]); else stateRows[idx] = [ccActiveCategory, nowIso];
+        return { catRows, expRows, logRows, stateRows };
+      });
+      showToast("Exported and marked done - next cycle starts fresh.");
+      renderCCEntryList();
+      $("ccCoverageResult").innerHTML = "";
+      $("ccExportBox").style.display = "none";
+    } catch (e) { showToast("Copied, but could not mark as exported: " + e.message, true); }
+  };
 
   async function boot() {
     const signedIn = await trySilent();
