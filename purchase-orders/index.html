@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Purchase Orders</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Purchase Orders">
+<meta name="theme-color" content="#1d2733">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+body{font-family:-apple-system,Segoe UI,Arial,sans-serif;margin:0;color:#1d2733;background:#f5f6f8;font-size:16px;padding-bottom:env(safe-area-inset-bottom)}
+header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.badge{font-size:12px;padding:3px 9px;border-radius:10px;font-weight:700}
+.badge.off{background:#8a97a3;color:#fff}.badge.live{background:#2e9e5b;color:#fff}
+.badge.busy{background:#c08a2e;color:#fff}
+#buildInfo{padding:5px 16px;font-size:11px;color:#8a97a3;background:#fff;border-bottom:1px solid #eef2f6}
+#auth{padding:10px 16px;background:#fff;border-bottom:1px solid #dde3ea;font-size:14px;color:#4a5a6a}
+#auth button{font-size:16px;padding:10px 16px;border:1px solid #1d2733;background:#1d2733;color:#fff;border-radius:8px;margin-top:8px}
+#toast{display:none;padding:12px 16px;background:#2e9e5b;color:#fff;font-weight:700;text-align:center;font-size:15px}
+#toast.err{background:#c0392b}
+#main{display:none;padding:14px}
+#main.show{display:block}
+#statusLine{font-size:12px;color:#5b6b7c;margin-bottom:8px}
+#searchInput{width:100%;height:44px;padding:0 12px;font-size:16px;border:1px solid #9aa7b5;border-radius:8px;margin-bottom:10px}
+.topRow{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.topRow span{font-size:12px;color:#5b6b7c}
+#refreshBtn{font-size:13px;padding:6px 12px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:14px}
+.poCard{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.poCard .subject{font-size:15px;font-weight:700}
+.poCard .meta{font-size:12px;color:#5b6b7c;margin-top:3px}
+.poCard .attach{font-size:12px;margin-top:6px;color:#5b6b7c}
+.poCard .attach a{color:#1e5a96;text-decoration:none}
+.poCard .snippet{font-size:13px;color:#4a5a6a;margin-top:8px;padding-top:8px;border-top:1px solid #eef2f6;white-space:pre-wrap;max-height:4.5em;overflow:hidden}
+.poCard.open .snippet{max-height:none}
+.poCard .expandBtn{font-size:12px;color:#1e5a96;background:none;border:none;padding:4px 0;margin-top:4px}
+.empty{padding:40px 16px;text-align:center;color:#5b6b7c}
+.loadingBox{padding:20px 16px;text-align:center;color:#5b6b7c}
+</style></head><body>
+<header><span>Purchase Orders</span><span id="src" class="badge off">NOT CONNECTED</span></header>
+<div id="buildInfo">Build: v3</div>
+<div id="toast"></div>
+<div id="auth">
+  <div id="status">Loading...</div>
+  <button id="signIn" style="display:none">Sign in with Microsoft</button>
+</div>
+<div id="main"></div>
+
+<script>
+(function () {
+  "use strict";
+  // Same app registration/tenant as the other OneDrive-connected pages in this toolkit.
+  const MSAL_CONFIG = {
+    auth: {
+      clientId: "99b2c3fe-cae0-4e09-b49a-5b57c7bdc2ca",
+      authority: "https://login.microsoftonline.com/972ad3c5-73ca-4f41-89d7-56485631c283",
+      redirectUri: window.location.href.split("?")[0].split("#")[0],
+    },
+    cache: { cacheLocation: "localStorage" },
+  };
+  const GRAPH_SCOPES = ["User.Read", "Files.ReadWrite"];
+
+  // =====================================================================
+  // CONFIG
+  // =====================================================================
+  // Power Automate's job (set up outside this page): watch the inbox and
+  // drop each PO's PDF attachment into this folder. Found by name anywhere
+  // in OneDrive, same lookup style as the rest of this toolkit. Rename
+  // here if the real folder ends up named differently.
+  const INCOMING_FOLDER_NAME = "PO INCOMING";
+  // Created at the OneDrive root the first time a PO is logged, if it
+  // doesn't exist yet.
+  const WORKBOOK_FILENAME = "Purchase Orders 2027.xlsx";
+  const SHEET_NAME = "PO Inbox";
+  // SourceFileId is the de-dup key (the PDF's own OneDrive item id) so
+  // re-scanning the folder never logs the same PO twice. Sender/Subject
+  // stay blank until PA is set up to encode them in the saved filename -
+  // nothing here depends on that yet.
+  const HEADER = ["Timestamp", "Sender", "Subject", "Attachment Name", "Extracted Text", "PDF Link", "SourceFileId"];
+  const SCAN_INTERVAL_MS = 60000;
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s === null || s === undefined ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // =====================================================================
+  // MICROSOFT SIGN-IN (same redirect-based pattern as the rest of the toolkit)
+  // =====================================================================
+  let msalApp = null, token = null, msalReadyPromise = null, redirectResult = null;
+  function loadScript(src) {
+    return new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = src; s.onload = res; s.onerror = () => rej(new Error("could not load " + src));
+      document.head.appendChild(s);
+    });
+  }
+  async function ensureMsal() {
+    if (window.msal) return;
+    const urls = [
+      "https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js",
+      "https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js",
+    ];
+    let lastErr;
+    for (const u of urls) { try { await loadScript(u); if (window.msal) return; } catch (e) { lastErr = e; } }
+    throw lastErr || new Error("Microsoft sign-in library did not load.");
+  }
+  async function ensureXLSX() {
+    if (window.XLSX) return;
+    const urls = [
+      "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",
+      "https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js",
+    ];
+    let lastErr;
+    for (const u of urls) { try { await loadScript(u); if (window.XLSX) return; } catch (e) { lastErr = e; } }
+    throw lastErr || new Error("Spreadsheet library did not load.");
+  }
+  // Same PDF-to-text engine as the "PDF to Markdown (Local)" Chrome
+  // extension this replaces - loaded from CDN instead of bundled, same way
+  // MSAL/XLSX already are in this toolkit.
+  async function ensurePdfJs() {
+    if (window.pdfjsLib) return;
+    const urls = [
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.min.js",
+      "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/build/pdf.min.js",
+    ];
+    let lastErr;
+    for (const u of urls) { try { await loadScript(u); if (window.pdfjsLib) break; } catch (e) { lastErr = e; } }
+    if (!window.pdfjsLib) throw lastErr || new Error("PDF library did not load.");
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.js";
+  }
+  function showSignInNeeded(msg) {
+    $("status").textContent = msg;
+    $("signIn").style.display = "";
+    $("signIn").onclick = signIn;
+    $("auth").style.display = "";
+    $("main").className = ""; $("main").innerHTML = "";
+    stopAutoScan();
+  }
+  async function signIn() {
+    try {
+      const app = await getMsalApp();
+      await app.loginRedirect({ scopes: GRAPH_SCOPES });
+    } catch (e) { $("status").textContent = "Sign-in failed: " + e.message; }
+  }
+  async function getMsalApp() {
+    if (!msalReadyPromise) {
+      msalReadyPromise = (async () => {
+        await ensureMsal();
+        msalApp = msalApp || new msal.PublicClientApplication(MSAL_CONFIG);
+        await msalApp.initialize();
+        redirectResult = await msalApp.handleRedirectPromise();
+        return msalApp;
+      })();
+    }
+    return msalReadyPromise;
+  }
+  async function trySilent() {
+    try {
+      const app = await getMsalApp();
+      if (redirectResult) { token = redirectResult.accessToken; return true; }
+      if (!Object.keys(localStorage).some(k => k.includes("msal"))) return false;
+      const accounts = app.getAllAccounts();
+      if (!accounts.length) return false;
+      const tr = await app.acquireTokenSilent({ scopes: GRAPH_SCOPES, account: accounts[0] });
+      token = tr.accessToken;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // =====================================================================
+  // THE ONLY NETWORK DOOR. Reads are unrestricted (needed to scan the PO
+  // INCOMING folder and fetch each PDF's bytes). Writes are hard-blocked
+  // unless creating or overwriting this one workbook's own content.
+  // =====================================================================
+  const WORKBOOK_CREATE_PATH = `/me/drive/root:/${encodeURIComponent(WORKBOOK_FILENAME)}:/content`;
+  async function graph(path, method, body, kind, extraHeaders) {
+    method = method || "GET";
+    const isWorkbookWrite = method === "PUT" && (
+      path === WORKBOOK_CREATE_PATH ||
+      (workbookItem && path === `/drives/${workbookItem.driveId}/items/${workbookItem.id}/content`)
+    );
+    if (method !== "GET" && !isWorkbookWrite) {
+      throw new Error('Blocked: this page can only write to "' + WORKBOOK_FILENAME + '".');
+    }
+    const headers = Object.assign({ Authorization: "Bearer " + token }, extraHeaders || {});
+    let sendBody;
+    if (body !== undefined && body !== null) {
+      if (body instanceof Blob) { sendBody = body; headers["Content-Type"] = body.type || "application/octet-stream"; }
+      else { sendBody = JSON.stringify(body); headers["Content-Type"] = "application/json"; }
+    }
+    const res = await fetch("https://graph.microsoft.com/v1.0" + path, { method, headers, body: sendBody });
+    if (!res.ok) {
+      const txt = await res.text();
+      const err = new Error("OneDrive said " + res.status + ": " + txt.slice(0, 300));
+      err.status = res.status;
+      throw err;
+    }
+    if (res.status === 204) return null;
+    if (kind === "arrayBuffer") return res.arrayBuffer();
+    return res.json();
+  }
+
+  // =====================================================================
+  // WORKBOOK (same conflict-safe read/append pattern as the rest of this
+  // toolkit's shared Excel files)
+  // =====================================================================
+  let workbookItem = null; // {id, driveId}
+  async function findWorkbook() {
+    const found = await graph(`/me/drive/root/search(q='${encodeURIComponent(WORKBOOK_FILENAME)}')?$select=id,name,file,parentReference`);
+    const match = (found.value || []).find(i => i.file && i.name === WORKBOOK_FILENAME);
+    return match ? { id: match.id, driveId: match.parentReference.driveId } : null;
+  }
+  async function ensureWorkbook() {
+    if (workbookItem) return workbookItem;
+    const found = await findWorkbook();
+    if (found) { workbookItem = found; return workbookItem; }
+    await ensureXLSX();
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([HEADER]), SHEET_NAME);
+    const outArr = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+    const outBlob = new Blob([outArr], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const created = await graph(WORKBOOK_CREATE_PATH, "PUT", outBlob);
+    workbookItem = { id: created.id, driveId: created.parentReference.driveId };
+    return workbookItem;
+  }
+  async function fetchWorkbookArrayBuffer(wbItem) {
+    return graph(`/drives/${wbItem.driveId}/items/${wbItem.id}/content`, "GET", null, "arrayBuffer");
+  }
+  function readPoRows(book) {
+    const key = Object.keys(book.Sheets).find(n => n.trim().toLowerCase() === SHEET_NAME.toLowerCase());
+    if (!key) return [];
+    return XLSX.utils.sheet_to_json(book.Sheets[key], { header: 1, defval: "" });
+  }
+  // Re-fetches fresh content + eTag each attempt and writes with If-Match,
+  // so two near-simultaneous appends (e.g. two tabs open) can't silently
+  // overwrite each other's row.
+  async function appendPoRow(row) {
+    await ensureXLSX();
+    const wbItem = await ensureWorkbook();
+    let lastErr;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const meta = await graph(`/drives/${wbItem.driveId}/items/${wbItem.id}?$select=eTag`);
+      const buf = await fetchWorkbookArrayBuffer(wbItem);
+      const book = XLSX.read(buf, { type: "array" });
+      const rows = readPoRows(book);
+      if (!rows.length) rows.push(HEADER.slice());
+      rows.push(row);
+      book.Sheets[SHEET_NAME] = XLSX.utils.aoa_to_sheet(rows);
+      if (!book.SheetNames.includes(SHEET_NAME)) book.SheetNames.push(SHEET_NAME);
+      const outArr = XLSX.write(book, { type: "array", bookType: "xlsx" });
+      const outBlob = new Blob([outArr], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      try {
+        await graph(`/drives/${wbItem.driveId}/items/${wbItem.id}/content`, "PUT", outBlob, null, { "if-match": meta.eTag });
+        return;
+      } catch (e) {
+        lastErr = e;
+        if (e.status === 412) continue; // someone else saved in between - retry against fresh data
+        throw e;
+      }
+    }
+    throw lastErr || new Error("Could not save after 3 attempts.");
+  }
+  async function loadPOs() {
+    await ensureXLSX();
+    const wbItem = await ensureWorkbook();
+    const buf = await fetchWorkbookArrayBuffer(wbItem);
+    const book = XLSX.read(buf, { type: "array" });
+    const rows = readPoRows(book).slice(1); // skip header row
+    return rows.filter(r => r.some(c => String(c).trim())).map(r => {
+      const o = {};
+      HEADER.forEach((name, i) => o[name] = r[i] !== undefined ? String(r[i]) : "");
+      o._ts = new Date(o["Timestamp"]).getTime() || 0;
+      return o;
+    });
+  }
+
+  // =====================================================================
+  // PDF -> MARKDOWN (ported directly from the "PDF to Markdown (Local)"
+  // extension's convert.js - same algorithm, nothing changed)
+  // =====================================================================
+  async function pdfToMarkdown(pdf) {
+    const pages = [];
+    const sizeChars = new Map();
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page = await pdf.getPage(p);
+      const content = await page.getTextContent();
+      const lines = [];
+      for (const item of content.items) {
+        if (!item.str || !item.str.trim()) continue;
+        const x = item.transform[4];
+        const y = item.transform[5];
+        const size = Math.round(Math.hypot(item.transform[2], item.transform[3]) * 10) / 10;
+        let line = lines.find(l => Math.abs(l.y - y) < size * 0.5);
+        if (!line) { line = { y, size: 0, parts: [] }; lines.push(line); }
+        line.parts.push({ x, str: item.str, w: item.width || 0 });
+        line.size = Math.max(line.size, size);
+        sizeChars.set(size, (sizeChars.get(size) || 0) + item.str.length);
+      }
+      lines.sort((a, b) => b.y - a.y);
+      for (const l of lines) {
+        l.parts.sort((a, b) => a.x - b.x);
+        let text = "";
+        let lastEnd = null;
+        for (const part of l.parts) {
+          if (lastEnd !== null && part.x - lastEnd > l.size * 0.15 && !text.endsWith(" ") && !part.str.startsWith(" ")) text += " ";
+          text += part.str;
+          lastEnd = part.x + part.w;
+        }
+        l.text = text.replace(/\s+/g, " ").trim();
+      }
+      pages.push(lines.filter(l => l.text));
+      page.cleanup();
+    }
+    let bodySize = 0, best = -1;
+    for (const [size, count] of sizeChars) if (count > best) { best = count; bodySize = size; }
+    const out = [];
+    pages.forEach((lines, i) => {
+      out.push(`<!-- page ${i + 1} -->`);
+      let para = "";
+      let prev = null;
+      const flush = () => { if (para) { out.push(para); para = ""; } };
+      for (const l of lines) {
+        const ratio = bodySize ? l.size / bodySize : 1;
+        const level = ratio >= 1.6 ? 1 : ratio >= 1.3 ? 2 : ratio >= 1.12 ? 3 : 0;
+        if (level && l.text.length < 150) {
+          flush();
+          out.push("#".repeat(level) + " " + l.text);
+          prev = null;
+          continue;
+        }
+        const bullet = /^[•●▪◦‣\-–]\s*/.test(l.text);
+        const bigGap = prev && (prev.y - l.y) > l.size * 1.8;
+        if (bigGap || bullet) flush();
+        let text = bullet ? l.text.replace(/^[•●▪◦‣\-–]\s*/, "- ") : l.text;
+        if (para.endsWith("-") && /^[a-z]/.test(text)) para = para.slice(0, -1) + text;
+        else para = para ? para + " " + text : text;
+        prev = l;
+      }
+      flush();
+    });
+    return out.join("\n\n") + "\n";
+  }
+
+  // =====================================================================
+  // SCAN: find PDFs in PO INCOMING not already logged, convert, append.
+  // =====================================================================
+  async function findIncomingFolder() {
+    const found = await graph(`/me/drive/root/search(q='${encodeURIComponent(INCOMING_FOLDER_NAME)}')?$select=id,name,folder,parentReference`);
+    const match = (found.value || []).find(i => i.folder && i.name === INCOMING_FOLDER_NAME);
+    return match ? { id: match.id, driveId: match.parentReference.driveId } : null;
+  }
+  async function listIncomingPdfs(folder) {
+    const found = await graph(`/drives/${folder.driveId}/items/${folder.id}/children?$select=id,name,file,webUrl,createdDateTime&$top=200`);
+    return (found.value || []).filter(i => i.file && /\.pdf$/i.test(i.name));
+  }
+  async function convertOnePdf(item) {
+    await ensurePdfJs();
+    const buf = await graph(`/drives/${item.driveId || workbookItem.driveId}/items/${item.id}/content`, "GET", null, "arrayBuffer");
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    return pdfToMarkdown(pdf);
+  }
+  let scanning = false;
+  let lastScanAt = null;
+  async function scanAndLogNewPOs() {
+    if (scanning) return;
+    scanning = true;
+    setStatusBadge("busy", "SCANNING");
+    try {
+      const folder = await findIncomingFolder();
+      if (!folder) {
+        setStatus('Waiting for a OneDrive folder named "' + INCOMING_FOLDER_NAME + '" (Power Automate creates/fills this).');
+        return;
+      }
+      const alreadyLogged = new Set(pos.map(p => p["SourceFileId"]).filter(Boolean));
+      const files = await listIncomingPdfs(folder);
+      const newFiles = files.filter(f => !alreadyLogged.has(f.id));
+      for (const f of newFiles) {
+        try {
+          const md = await convertOnePdf(Object.assign({ driveId: folder.driveId }, f));
+          await appendPoRow([f.createdDateTime || new Date().toISOString(), "", "", f.name, md, f.webUrl || "", f.id]);
+        } catch (e) {
+          showToast('Could not convert "' + f.name + '": ' + e.message, true);
+        }
+      }
+      if (newFiles.length) showToast("Logged " + newFiles.length + " new PO" + (newFiles.length === 1 ? "" : "s"));
+      lastScanAt = Date.now();
+      pos = await loadPOs();
+      renderList();
+    } catch (e) {
+      if (e.status === 401) { showSignInNeeded("Your sign-in expired. Please sign in again."); return; }
+      setStatus("Could not scan: " + e.message);
+    } finally {
+      scanning = false;
+      setStatusBadge("live", "CONNECTED");
+    }
+  }
+  let scanTimer = null;
+  function startAutoScan() {
+    stopAutoScan();
+    scanTimer = setInterval(scanAndLogNewPOs, SCAN_INTERVAL_MS);
+  }
+  function stopAutoScan() { if (scanTimer) clearInterval(scanTimer); scanTimer = null; }
+
+  function showToast(msg, isErr) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.className = isErr ? "err" : "";
+    t.style.display = "block";
+    clearTimeout(showToast._h);
+    showToast._h = setTimeout(() => { t.style.display = "none"; }, 2200);
+  }
+  function setStatusBadge(cls, text) { $("src").className = "badge " + cls; $("src").textContent = text; }
+  function setStatus(msg) { const el = $("statusLine"); if (el) el.textContent = msg; }
+  function fmtWhen(ts) {
+    if (!ts) return "";
+    const d = new Date(ts);
+    return d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+
+  // =====================================================================
+  // LIST (the only screen now - a live feed, nothing to fill in by hand)
+  // =====================================================================
+  let pos = [];
+  let search = "";
+  const expanded = new Set();
+  function renderList() {
+    const el = $("main");
+    const q = search.trim().toLowerCase();
+    const visible = (!q ? pos.slice() : pos.filter(p =>
+      (p["Sender"] + " " + p["Subject"] + " " + p["Attachment Name"] + " " + p["Extracted Text"]).toLowerCase().includes(q)))
+      .sort((a, b) => b._ts - a._ts);
+    el.innerHTML =
+      '<div id="statusLine">' + (lastScanAt ? "Last scanned " + fmtWhen(lastScanAt) : "Scanning…") + "</div>" +
+      '<div class="topRow"><span>' + visible.length + " of " + pos.length + '</span>' +
+      '<button type="button" id="refreshBtn">Scan now</button></div>' +
+      '<input type="text" id="searchInput" placeholder="Search sender, subject, PO text..." value="' + esc(search) + '">' +
+      (pos.length
+        ? (visible.length
+          ? visible.map((p, i) => {
+            const key = p["SourceFileId"] || (p["Timestamp"] + "|" + i);
+            const isOpen = expanded.has(key);
+            return '<div class="poCard' + (isOpen ? " open" : "") + '" data-key="' + esc(key) + '">' +
+              '<div class="subject">' + esc(p["Subject"] || p["Attachment Name"] || "(no subject)") + "</div>" +
+              '<div class="meta">' + esc(p["Sender"] || "") + " &middot; " + fmtWhen(p._ts) + "</div>" +
+              (p["Attachment Name"] ? '<div class="attach">' +
+                (p["PDF Link"] ? '<a href="' + esc(p["PDF Link"]) + '" target="_blank" rel="noopener">' + esc(p["Attachment Name"]) + "</a>" : esc(p["Attachment Name"])) +
+                "</div>" : "") +
+              (p["Extracted Text"] ? '<div class="snippet">' + esc(p["Extracted Text"]) + "</div>" +
+                '<button type="button" class="expandBtn" data-key="' + esc(key) + '">' + (isOpen ? "Show less" : "Show more") + "</button>" : "") +
+              "</div>";
+          }).join("")
+          : '<div class="empty">No purchase orders match that search.</div>')
+        : '<div class="empty">No purchase orders logged yet.</div>');
+    $("refreshBtn").onclick = scanAndLogNewPOs;
+    $("searchInput").oninput = e => { search = e.target.value; renderList(); };
+    el.querySelectorAll(".expandBtn").forEach(b => b.onclick = () => {
+      const key = b.dataset.key;
+      if (expanded.has(key)) expanded.delete(key); else expanded.add(key);
+      renderList();
+    });
+  }
+
+  async function boot() {
+    const signedIn = await trySilent();
+    if (!signedIn) {
+      showSignInNeeded("Sign in with your work Microsoft account to view purchase orders.");
+      return;
+    }
+    setStatusBadge("live", "CONNECTED");
+    $("auth").style.display = "none";
+    $("main").className = "show";
+    $("main").innerHTML = '<div class="loadingBox">Loading purchase orders from OneDrive&hellip;</div>';
+    try { pos = await loadPOs(); } catch (e) { /* workbook may not exist yet - scan will create it */ }
+    renderList();
+    await scanAndLogNewPOs();
+    startAutoScan();
+  }
+
+  boot();
+})();
+</script>
+</body></html>
