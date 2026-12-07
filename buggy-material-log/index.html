@@ -178,7 +178,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .zFillBar .zFillLevel{position:absolute;left:0;bottom:0;top:0;background:#4facfe}
 </style></head><body>
 <header><span>Buggy Material Log</span><span><button type="button" id="flipBtn" style="display:none">Flip</button><span id="src" class="badge off">NOT CONNECTED</span></span></header>
-<div id="buildInfo">Build: v13</div>
+<div id="buildInfo">Build: v14</div>
 <div id="toast"></div>
 <div id="auth">
   <div id="status">Loading...</div>
@@ -300,12 +300,9 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   <div id="ccSetupBox">
     <h3>Categories</h3>
     <div id="ccCategoryList"></div>
-    <p>Paste rows: Category, Area (one per line, in the order counters should visit them). Re-pasting a category replaces its area list.</p>
+    <p>Paste rows: Category, Area (one per line, in the order counters should visit them). Re-pasting a category replaces its area list. The category name must match the Category column in your catalog exactly (not case-sensitive) - expected SKUs for it are read from there, not typed in separately.</p>
     <textarea id="ccAreasPaste" rows="4" placeholder="Patio Vision, Staging&#10;Patio Vision, Production Line 1"></textarea>
     <button type="button" id="ccAreasSave">Save areas</button>
-    <p>Paste rows: Category, Code (the master list of SKUs expected for that category). Re-pasting a category replaces its SKU list.</p>
-    <textarea id="ccSkusPaste" rows="4" placeholder="Patio Vision, ALM-100&#10;Patio Vision, ALM-200"></textarea>
-    <button type="button" id="ccSkusSave">Save expected SKUs</button>
   </div>
 </div>
 
@@ -434,10 +431,6 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   // One row per category+area, AreaOrder giving the visiting order.
   const CC_CATEGORIES_SHEET_NAME = "CC Categories";
   const CC_CATEGORIES_HEADER = ["Category", "AreaOrder", "Area"];
-  // The master list of SKUs expected for each category - maintained by
-  // whoever sets this up, not derived from what's been counted.
-  const CC_EXPECTED_SHEET_NAME = "CC Expected SKUs";
-  const CC_EXPECTED_HEADER = ["Category", "Code"];
   // Every logged cycle-count entry, across every category/area, forever -
   // this is the permanent backup; CC State below is what actually resets
   // a category's "current run" after an export.
@@ -654,7 +647,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   let catalog = [];
   function norm(h) { return String(h === null || h === undefined ? "" : h).trim().toLowerCase(); }
   const NON_CATALOG_SHEET_NAMES = [LOG_SHEET_NAME, LAYOUT_SHEET_NAME, LOCATION_LOG_SHEET_NAME, NEEDS_CODE_SHEET_NAME, NEEDS_REVIEW_SHEET_NAME,
-    CC_CATEGORIES_SHEET_NAME, CC_EXPECTED_SHEET_NAME, CC_LOG_SHEET_NAME, CC_STATE_SHEET_NAME];
+    CC_CATEGORIES_SHEET_NAME, CC_LOG_SHEET_NAME, CC_STATE_SHEET_NAME];
   function parseCatalogWorkbook(wb) {
     const sheetName = wb.SheetNames.find(n => !NON_CATALOG_SHEET_NAMES.includes(n)) || wb.SheetNames[0];
     const ws = wb.Sheets[sheetName];
@@ -2290,7 +2283,6 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   // inside the locked Zone Count screen; counting itself is open to anyone.
   // =====================================================================
   let ccCategories = new Map();   // category -> [area1, area2, ...] in visiting order
-  let ccExpectedSkus = new Map(); // category -> Set(code)
   let ccLogEntries = [];          // {timestamp,counter,category,area,code,name,qty,unit}
   let ccState = new Map();        // category -> last export timestamp (ISO string, or absent)
   let ccLoaded = false;
@@ -2307,16 +2299,6 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     }
     const out = new Map();
     for (const [cat, arr] of raw) { arr.sort((a, b) => a.order - b.order); out.set(cat, arr.map(x => x.area)); }
-    return out;
-  }
-  function parseCCExpectedRows(rows) {
-    const out = new Map();
-    for (let i = 1; i < rows.length; i++) {
-      const r = rows[i]; if (!r || !r[0]) continue;
-      const cat = String(r[0]), code = String(r[1] || "").trim(); if (!code) continue;
-      if (!out.has(cat)) out.set(cat, new Set());
-      out.get(cat).add(code);
-    }
     return out;
   }
   function parseCCLogRows(rows) {
@@ -2342,10 +2324,17 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     const buf = await fetchCatalogArrayBuffer();
     const wb = XLSX.read(buf, { type: "array" });
     ccCategories = parseCCCategoriesRows(readSheetRows(wb, CC_CATEGORIES_SHEET_NAME, CC_CATEGORIES_HEADER));
-    ccExpectedSkus = parseCCExpectedRows(readSheetRows(wb, CC_EXPECTED_SHEET_NAME, CC_EXPECTED_HEADER));
     ccLogEntries = parseCCLogRows(readSheetRows(wb, CC_LOG_SHEET_NAME, CC_LOG_HEADER));
     ccState = parseCCStateRows(readSheetRows(wb, CC_STATE_SHEET_NAME, CC_STATE_HEADER));
     ccLoaded = true;
+  }
+  // Expected SKUs for a category are never typed in separately - they're
+  // whatever the catalog's own Category column already says belongs to it,
+  // so the master list used for coverage is always the same master list
+  // everything else in this tool reads from.
+  function ccExpectedCodesForCategory(cat) {
+    const norm = String(cat || "").trim().toLowerCase();
+    return catalog.filter(c => String(c.category || "").trim().toLowerCase() === norm).map(c => c.code);
   }
   async function ccSaveData(applyMutation) {
     await ensureXLSX();
@@ -2355,13 +2344,11 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       const buf = await fetchCatalogArrayBuffer();
       const wb = XLSX.read(buf, { type: "array" });
       const catRows = readSheetRows(wb, CC_CATEGORIES_SHEET_NAME, CC_CATEGORIES_HEADER);
-      const expRows = readSheetRows(wb, CC_EXPECTED_SHEET_NAME, CC_EXPECTED_HEADER);
       const logRows = readSheetRows(wb, CC_LOG_SHEET_NAME, CC_LOG_HEADER);
       const stateRows = readSheetRows(wb, CC_STATE_SHEET_NAME, CC_STATE_HEADER);
-      const result = applyMutation(catRows, expRows, logRows, stateRows);
+      const result = applyMutation(catRows, logRows, stateRows);
       const sheets = [
-        [CC_CATEGORIES_SHEET_NAME, result.catRows], [CC_EXPECTED_SHEET_NAME, result.expRows],
-        [CC_LOG_SHEET_NAME, result.logRows], [CC_STATE_SHEET_NAME, result.stateRows],
+        [CC_CATEGORIES_SHEET_NAME, result.catRows], [CC_LOG_SHEET_NAME, result.logRows], [CC_STATE_SHEET_NAME, result.stateRows],
       ];
       for (const [name, rows] of sheets) {
         wb.Sheets[name] = XLSX.utils.aoa_to_sheet(rows);
@@ -2372,7 +2359,6 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       try {
         await graph(`/drives/${targetFolder.driveId}/items/${catalogFile.id}/content`, "PUT", outBlob, null, { "if-match": meta.eTag });
         ccCategories = parseCCCategoriesRows(result.catRows);
-        ccExpectedSkus = parseCCExpectedRows(result.expRows);
         ccLogEntries = parseCCLogRows(result.logRows);
         ccState = parseCCStateRows(result.stateRows);
         return;
@@ -2411,7 +2397,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   function renderCCSetup() {
     $("ccCategoryList").innerHTML = Array.from(ccCategories.keys()).map(cat => {
       const areas = ccCategories.get(cat) || [];
-      const skuCount = (ccExpectedSkus.get(cat) || new Set()).size;
+      const skuCount = ccExpectedCodesForCategory(cat).length;
       return '<div class="ccCatRow"><b>' + esc(cat) + "</b>: " + areas.map(esc).join(" &rarr; ") + " (" + skuCount + " expected SKUs)</div>";
     }).join("") || '<div style="color:#8a97a3">No categories set up yet.</div>';
   }
@@ -2427,36 +2413,14 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     });
     if (!byCat.size) { showToast("Could not read any rows - check Category, Area.", true); return; }
     try {
-      await ccSaveData((catRows, expRows, logRows, stateRows) => {
+      await ccSaveData((catRows, logRows, stateRows) => {
         const kept = catRows.filter((r, i) => i === 0 || !byCat.has(String(r[0])));
         for (const [cat, areas] of byCat) areas.forEach((area, i) => kept.push([cat, i + 1, area]));
-        return { catRows: kept, expRows, logRows, stateRows };
+        return { catRows: kept, logRows, stateRows };
       });
       $("ccAreasPaste").value = "";
       renderCCSetup();
       showToast("Areas saved for " + byCat.size + " categor" + (byCat.size === 1 ? "y" : "ies"));
-    } catch (e) { showToast("Could not save: " + e.message, true); }
-  };
-  $("ccSkusSave").onclick = async () => {
-    const text = $("ccSkusPaste").value.trim();
-    if (!text) return;
-    const byCat = new Map();
-    text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(line => {
-      const [cat, code] = line.split(/\t|,/).map(p => p.trim());
-      if (!cat || !code) return;
-      if (!byCat.has(cat)) byCat.set(cat, new Set());
-      byCat.get(cat).add(code);
-    });
-    if (!byCat.size) { showToast("Could not read any rows - check Category, Code.", true); return; }
-    try {
-      await ccSaveData((catRows, expRows, logRows, stateRows) => {
-        const kept = expRows.filter((r, i) => i === 0 || !byCat.has(String(r[0])));
-        for (const [cat, codes] of byCat) codes.forEach(code => kept.push([cat, code]));
-        return { catRows, expRows: kept, logRows, stateRows };
-      });
-      $("ccSkusPaste").value = "";
-      renderCCSetup();
-      showToast("Expected SKUs saved for " + byCat.size + " categor" + (byCat.size === 1 ? "y" : "ies"));
     } catch (e) { showToast("Could not save: " + e.message, true); }
   };
 
@@ -2560,7 +2524,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     renderCCEntryList();
     ccSelected = null; $("ccSelectedCard").style.display = "none"; $("ccQtyInput").value = ""; $("ccUomInput").value = ""; ccUpdateSaveEnabled();
     try {
-      await ccSaveData((catRows, expRows, logRows, stateRows) => { logRows.push(ccLogEntryToRow(entry)); return { catRows, expRows, logRows, stateRows }; });
+      await ccSaveData((catRows, logRows, stateRows) => { logRows.push(ccLogEntryToRow(entry)); return { catRows, logRows, stateRows }; });
       showToast("Saved " + entry.code);
     } catch (e) { showToast("Could not save: " + e.message, true); }
   };
@@ -2604,14 +2568,14 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     $("ccJrSearch").value = ""; $("ccJrQty").value = ""; ccJrSelected = null;
     renderCCEntryList();
     try {
-      await ccSaveData((catRows, expRows, logRows, stateRows) => { logRows.push(ccLogEntryToRow(entry)); return { catRows, expRows, logRows, stateRows }; });
+      await ccSaveData((catRows, logRows, stateRows) => { logRows.push(ccLogEntryToRow(entry)); return { catRows, logRows, stateRows }; });
       showToast("Received item saved");
     } catch (e) { showToast("Could not save: " + e.message, true); }
   };
 
   // ---- coverage + export --------------------------------------------------
   $("ccCheckBtn").onclick = () => {
-    const expected = Array.from(ccExpectedSkus.get(ccActiveCategory) || []);
+    const expected = ccExpectedCodesForCategory(ccActiveCategory);
     const since = ccRunStartTimestamp();
     const seen = new Set(ccLogEntries.filter(e => e.category === ccActiveCategory && e.timestamp > since).map(e => e.code));
     const missing = expected.filter(code => !seen.has(code));
@@ -2647,11 +2611,11 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       return;
     }
     try {
-      await ccSaveData((catRows, expRows, logRows, stateRows) => {
+      await ccSaveData((catRows, logRows, stateRows) => {
         const nowIso = new Date().toISOString();
         const idx = stateRows.findIndex((r, i) => i > 0 && String(r[0]) === ccActiveCategory);
         if (idx === -1) stateRows.push([ccActiveCategory, nowIso]); else stateRows[idx] = [ccActiveCategory, nowIso];
-        return { catRows, expRows, logRows, stateRows };
+        return { catRows, logRows, stateRows };
       });
       showToast("Exported and marked done - next cycle starts fresh.");
       renderCCEntryList();
