@@ -17,8 +17,11 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 #auth button{font-size:16px;padding:10px 16px;border:1px solid #1d2733;background:#1d2733;color:#fff;border-radius:8px;margin-top:8px}
 #toast{display:none;padding:12px 16px;background:#2e9e5b;color:#fff;font-weight:700;text-align:center;font-size:15px}
 #toast.err{background:#c0392b}
-#main{display:none;padding:14px}
-#main.show{display:block}
+#tabs{display:none;gap:8px;padding:10px 16px 0}
+.tabBtn{font-size:14px;font-weight:700;padding:10px 16px;border:1px solid #1d2733;background:#fff;color:#1d2733;border-radius:8px}
+.tabBtn.active{background:#1d2733;color:#fff}
+#list,#verify{display:none;padding:14px}
+#list.show,#verify.show{display:block}
 #statusLine{font-size:12px;color:#5b6b7c;margin-bottom:8px}
 #searchInput{width:100%;height:44px;padding:0 12px;font-size:16px;border:1px solid #9aa7b5;border-radius:8px;margin-bottom:10px}
 .topRow{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
@@ -27,6 +30,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .poCard{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:12px 14px;margin-bottom:10px}
 .poCard .subject{font-size:15px;font-weight:700}
 .poCard .meta{font-size:12px;color:#5b6b7c;margin-top:3px}
+.poCard .lines{font-size:12px;color:#4a5a6a;margin-top:6px}
 .poCard .attach{font-size:12px;margin-top:6px;color:#5b6b7c}
 .poCard .attach a{color:#1e5a96;text-decoration:none}
 .poCard .snippet{font-size:13px;color:#4a5a6a;margin-top:8px;padding-top:8px;border-top:1px solid #eef2f6;white-space:pre-wrap;max-height:4.5em;overflow:hidden}
@@ -34,15 +38,33 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .poCard .expandBtn{font-size:12px;color:#1e5a96;background:none;border:none;padding:4px 0;margin-top:4px}
 .empty{padding:40px 16px;text-align:center;color:#5b6b7c}
 .loadingBox{padding:20px 16px;text-align:center;color:#5b6b7c}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;font-weight:700;color:#5b6b7c;text-transform:uppercase;letter-spacing:.03em;margin-bottom:5px}
+.field textarea{width:100%;min-height:140px;padding:10px;font-size:14px;font-family:ui-monospace,Menlo,monospace;border:1px solid #9aa7b5;border-radius:8px}
+.field .hint{font-size:12px;color:#5b6b7c;margin-top:4px}
+#compareBtn{width:100%;font-size:16px;font-weight:700;padding:14px;margin-top:4px;border:none;border-radius:8px;background:#1e5a96;color:#fff}
+.scoreCard{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.scoreCard .big{font-size:20px;font-weight:700}
+.scoreCard.good .big{color:#2e9e5b}
+.scoreCard.bad .big{color:#c0392b}
+.scoreCard .line{font-size:13px;color:#4a5a6a;margin-top:4px}
+.scoreCard .miss{font-size:12px;color:#c0392b;margin-top:2px}
+table.supTable{width:100%;border-collapse:collapse;margin-bottom:14px;font-size:13px}
+table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-bottom:1px solid #eef2f6}
 </style></head><body>
 <header><span>Purchase Orders</span><span id="src" class="badge off">NOT CONNECTED</span></header>
-<div id="buildInfo">Build: v3</div>
+<div id="buildInfo">Build: v4</div>
 <div id="toast"></div>
 <div id="auth">
   <div id="status">Loading...</div>
   <button id="signIn" style="display:none">Sign in with Microsoft</button>
 </div>
-<div id="main"></div>
+<div id="tabs">
+  <button type="button" class="tabBtn" id="tabList">List</button>
+  <button type="button" class="tabBtn" id="tabVerify">Verify</button>
+</div>
+<div id="list"></div>
+<div id="verify"></div>
 
 <script>
 (function () {
@@ -63,18 +85,19 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   // =====================================================================
   // Power Automate's job (set up outside this page): watch the inbox and
   // drop each PO's PDF attachment into this folder. Found by name anywhere
-  // in OneDrive, same lookup style as the rest of this toolkit. Rename
-  // here if the real folder ends up named differently.
+  // in OneDrive, same lookup style as the rest of this toolkit.
   const INCOMING_FOLDER_NAME = "PO INCOMING";
   // Created at the OneDrive root the first time a PO is logged, if it
   // doesn't exist yet.
   const WORKBOOK_FILENAME = "Purchase Orders 2027.xlsx";
   const SHEET_NAME = "PO Inbox";
   // SourceFileId is the de-dup key (the PDF's own OneDrive item id) so
-  // re-scanning the folder never logs the same PO twice. Sender/Subject
-  // stay blank until PA is set up to encode them in the saved filename -
-  // nothing here depends on that yet.
-  const HEADER = ["Timestamp", "Sender", "Subject", "Attachment Name", "Extracted Text", "PDF Link", "SourceFileId"];
+  // re-scanning the folder never logs the same PO twice. PO Number/Date/
+  // Supplier/Line Items are parsed out of the extracted text (see
+  // parsePoFields) - everything else about the PDF's layout (description,
+  // unit cost) is kept only in Extracted Text, never parsed into its own
+  // column, because it wasn't reliable enough on a real sample to trust.
+  const HEADER = ["Timestamp", "Sender", "Subject", "Attachment Name", "Extracted Text", "PDF Link", "SourceFileId", "PO Number", "PO Date", "Supplier", "Line Items"];
   const SCAN_INTERVAL_MS = 60000;
 
   const $ = id => document.getElementById(id);
@@ -130,7 +153,9 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     $("signIn").style.display = "";
     $("signIn").onclick = signIn;
     $("auth").style.display = "";
-    $("main").className = ""; $("main").innerHTML = "";
+    $("tabs").style.display = "none";
+    $("list").className = ""; $("list").innerHTML = "";
+    $("verify").className = ""; $("verify").innerHTML = "";
     stopAutoScan();
   }
   async function signIn() {
@@ -267,6 +292,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       const o = {};
       HEADER.forEach((name, i) => o[name] = r[i] !== undefined ? String(r[i]) : "");
       o._ts = new Date(o["Timestamp"]).getTime() || 0;
+      o._lineItems = parseLineItemsString(o["Line Items"]);
       return o;
     });
   }
@@ -339,6 +365,49 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   }
 
   // =====================================================================
+  // FIELD EXTRACTION - deliberately narrow. Checked against a real PO
+  // (redacted) from the KV purchase order template: PO No, PO Date, To/
+  // Ship To, and the Item#/Qty/Unit/ItemCode prefix of each table row all
+  // extract cleanly and in order. The DESCRIPTION/Category/Tag/Unit Cost
+  // text gets scrambled whenever a cell wraps to a second line, so none of
+  // that is parsed into its own field - Extracted Text keeps the full raw
+  // text for a human to read, but nothing downstream (the Verify match)
+  // depends on the parts that aren't reliable yet.
+  // =====================================================================
+  function parsePoFields(text) {
+    const clean = String(text || "").replace(/^#+\s*/gm, "").replace(/<!--.*?-->/g, "");
+    const poNumberMatch = clean.match(/PO No\.?:?\s*(\S+)/i);
+    const poDateMatch = clean.match(/PO Date:?\s*(\S+)/i);
+    const supplierMatch = clean.match(/To:\s*(.+?)\s+Ship To:/i);
+    const lineItems = [];
+    for (const rawLine of clean.split(/\n+/)) {
+      const line = rawLine.trim();
+      const m = line.match(/^(\d{1,4})\s+(\d+(?:\.\d+)?)\s+([A-Za-z]+)\s+([A-Za-z0-9][\w\-\/]*)\s+/);
+      if (m) lineItems.push({ itemNo: m[1], qty: m[2], unit: m[3], code: m[4] });
+    }
+    return {
+      poNumber: poNumberMatch ? poNumberMatch[1].replace(/[,.:]+$/, "") : "",
+      poDate: poDateMatch ? poDateMatch[1] : "",
+      supplier: supplierMatch ? supplierMatch[1].trim() : "",
+      lineItems,
+    };
+  }
+  function lineItemsToString(lineItems) {
+    return (lineItems || []).map(li => li.code + ":" + li.qty).join("; ");
+  }
+  function parseLineItemsString(str) {
+    return String(str || "").split(";").map(s => s.trim()).filter(Boolean).map(s => {
+      const idx = s.lastIndexOf(":");
+      return idx === -1 ? { code: s, qty: "" } : { code: s.slice(0, idx).trim(), qty: s.slice(idx + 1).trim() };
+    });
+  }
+  function qtyEq(a, b) {
+    const na = parseFloat(a), nb = parseFloat(b);
+    if (!isNaN(na) && !isNaN(nb)) return na === nb;
+    return String(a).trim() === String(b).trim();
+  }
+
+  // =====================================================================
   // SCAN: find PDFs in PO INCOMING not already logged, convert, append.
   // =====================================================================
   async function findIncomingFolder() {
@@ -352,7 +421,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   }
   async function convertOnePdf(item) {
     await ensurePdfJs();
-    const buf = await graph(`/drives/${item.driveId || workbookItem.driveId}/items/${item.id}/content`, "GET", null, "arrayBuffer");
+    const buf = await graph(`/drives/${item.driveId}/items/${item.id}/content`, "GET", null, "arrayBuffer");
     const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
     return pdfToMarkdown(pdf);
   }
@@ -374,7 +443,11 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
       for (const f of newFiles) {
         try {
           const md = await convertOnePdf(Object.assign({ driveId: folder.driveId }, f));
-          await appendPoRow([f.createdDateTime || new Date().toISOString(), "", "", f.name, md, f.webUrl || "", f.id]);
+          const fields = parsePoFields(md);
+          await appendPoRow([
+            f.createdDateTime || new Date().toISOString(), "", "", f.name, md, f.webUrl || "", f.id,
+            fields.poNumber, fields.poDate, fields.supplier, lineItemsToString(fields.lineItems),
+          ]);
         } catch (e) {
           showToast('Could not convert "' + f.name + '": ' + e.message, true);
         }
@@ -415,35 +488,38 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
   }
 
   // =====================================================================
-  // LIST (the only screen now - a live feed, nothing to fill in by hand)
+  // LIST (a live feed, nothing to fill in by hand)
   // =====================================================================
   let pos = [];
   let search = "";
   const expanded = new Set();
   function renderList() {
-    const el = $("main");
+    const el = $("list");
     const q = search.trim().toLowerCase();
     const visible = (!q ? pos.slice() : pos.filter(p =>
-      (p["Sender"] + " " + p["Subject"] + " " + p["Attachment Name"] + " " + p["Extracted Text"]).toLowerCase().includes(q)))
+      (p["Sender"] + " " + p["Subject"] + " " + p["Attachment Name"] + " " + p["Extracted Text"] + " " + p["PO Number"] + " " + p["Supplier"]).toLowerCase().includes(q)))
       .sort((a, b) => b._ts - a._ts);
     el.innerHTML =
       '<div id="statusLine">' + (lastScanAt ? "Last scanned " + fmtWhen(lastScanAt) : "Scanning…") + "</div>" +
       '<div class="topRow"><span>' + visible.length + " of " + pos.length + '</span>' +
       '<button type="button" id="refreshBtn">Scan now</button></div>' +
-      '<input type="text" id="searchInput" placeholder="Search sender, subject, PO text..." value="' + esc(search) + '">' +
+      '<input type="text" id="searchInput" placeholder="Search PO#, supplier, subject, PO text..." value="' + esc(search) + '">' +
       (pos.length
         ? (visible.length
           ? visible.map((p, i) => {
             const key = p["SourceFileId"] || (p["Timestamp"] + "|" + i);
             const isOpen = expanded.has(key);
+            const title = p["PO Number"] ? "PO #" + p["PO Number"] : (p["Subject"] || p["Attachment Name"] || "(no PO#)");
             return '<div class="poCard' + (isOpen ? " open" : "") + '" data-key="' + esc(key) + '">' +
-              '<div class="subject">' + esc(p["Subject"] || p["Attachment Name"] || "(no subject)") + "</div>" +
-              '<div class="meta">' + esc(p["Sender"] || "") + " &middot; " + fmtWhen(p._ts) + "</div>" +
+              '<div class="subject">' + esc(title) + "</div>" +
+              '<div class="meta">' + [p["Supplier"], p["PO Date"], fmtWhen(p._ts)].filter(Boolean).join(" &middot; ") + "</div>" +
+              (p._lineItems.length ? '<div class="lines">' + p._lineItems.length + " line" + (p._lineItems.length === 1 ? "" : "s") + ": " +
+                esc(p._lineItems.map(li => li.code + " x" + li.qty).join(", ")) + "</div>" : "") +
               (p["Attachment Name"] ? '<div class="attach">' +
                 (p["PDF Link"] ? '<a href="' + esc(p["PDF Link"]) + '" target="_blank" rel="noopener">' + esc(p["Attachment Name"]) + "</a>" : esc(p["Attachment Name"])) +
                 "</div>" : "") +
               (p["Extracted Text"] ? '<div class="snippet">' + esc(p["Extracted Text"]) + "</div>" +
-                '<button type="button" class="expandBtn" data-key="' + esc(key) + '">' + (isOpen ? "Show less" : "Show more") + "</button>" : "") +
+                '<button type="button" class="expandBtn" data-key="' + esc(key) + '">' + (isOpen ? "Show less" : "Show raw text") + "</button>" : "") +
               "</div>";
           }).join("")
           : '<div class="empty">No purchase orders match that search.</div>')
@@ -457,6 +533,138 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     });
   }
 
+  // =====================================================================
+  // VERIFY - paste a batch of DaVinci PO-dump rows (same columns as
+  // tblINVENTORY_PO.xlsx: PO No, INVENTORY ID/ID, QTY, Supplier ID/Name),
+  // match by PO No against what's been captured here, diff item
+  // code+qty, score per PO and per supplier.
+  // =====================================================================
+  const COL_CANDIDATES = {
+    poNo: ["po no", "po number", "po#", "po #"],
+    code: ["inventory id", "id", "item code", "your item #"],
+    qty: ["qty", "quantity", "qty ordered"],
+    supplier: ["supplier name", "supplier id", "vendor"],
+  };
+  function resolveCol(headers, candidates) {
+    const norm = headers.map(h => String(h).trim().toLowerCase());
+    for (const c of candidates) { const i = norm.indexOf(c); if (i !== -1) return i; }
+    return -1;
+  }
+  function parsePastedRows(text) {
+    const lines = String(text || "").split(/\r?\n/).filter(l => l.trim().length);
+    if (!lines.length) return { rows: [], error: "Nothing pasted." };
+    const headers = lines[0].split("\t");
+    const poNoIdx = resolveCol(headers, COL_CANDIDATES.poNo);
+    const codeIdx = resolveCol(headers, COL_CANDIDATES.code);
+    const qtyIdx = resolveCol(headers, COL_CANDIDATES.qty);
+    const supplierIdx = resolveCol(headers, COL_CANDIDATES.supplier);
+    if (poNoIdx === -1 || codeIdx === -1 || qtyIdx === -1) {
+      return { rows: [], error: 'Could not find "PO No", an item-code column, and a "QTY" column in the first (header) row.' };
+    }
+    const rows = lines.slice(1).map(l => {
+      const cells = l.split("\t");
+      return {
+        poNo: (cells[poNoIdx] || "").trim(),
+        code: (cells[codeIdx] || "").trim(),
+        qty: (cells[qtyIdx] || "").trim(),
+        supplier: supplierIdx !== -1 ? (cells[supplierIdx] || "").trim() : "",
+      };
+    }).filter(r => r.poNo);
+    return { rows, error: null };
+  }
+  function runVerify(pastedText) {
+    const { rows, error } = parsePastedRows(pastedText);
+    if (error) return { error };
+    const byPoNo = new Map();
+    for (const r of rows) {
+      if (!byPoNo.has(r.poNo)) byPoNo.set(r.poNo, []);
+      byPoNo.get(r.poNo).push(r);
+    }
+    const poResults = [];
+    for (const [poNo, daRows] of byPoNo) {
+      const captured = pos.find(p => p["PO Number"] && p["PO Number"].trim() === poNo);
+      if (!captured) { poResults.push({ poNo, found: false, matched: 0, total: daRows.length, misses: [], supplier: daRows[0].supplier }); continue; }
+      let matched = 0;
+      const misses = [];
+      for (const r of daRows) {
+        const hit = captured._lineItems.some(li => li.code.toLowerCase() === r.code.toLowerCase() && qtyEq(li.qty, r.qty));
+        if (hit) matched++; else misses.push(r.code + " x" + r.qty);
+      }
+      poResults.push({ poNo, found: true, matched, total: daRows.length, misses, supplier: r0Supplier(daRows, captured) });
+    }
+    return { poResults };
+    function r0Supplier(daRows, captured) { return daRows[0].supplier || captured["Supplier"] || ""; }
+  }
+  function renderVerify() {
+    $("verify").innerHTML =
+      '<div class="field"><label>Paste DaVinci PO rows</label>' +
+      '<textarea id="verifyPaste" placeholder="Paste straight from Excel: header row + data rows, tab-separated. Needs PO No, an item-code column (INVENTORY ID / ID), and QTY."></textarea>' +
+      '<div class="hint">Columns recognized: PO No, INVENTORY ID/ID, QTY, Supplier Name/ID - same headers as your PO dump workbook.</div></div>' +
+      '<button type="button" id="compareBtn">Compare</button>' +
+      '<div id="verifyResults"></div>';
+    $("compareBtn").onclick = () => {
+      const result = runVerify($("verifyPaste").value);
+      renderVerifyResults(result);
+    };
+  }
+  function renderVerifyResults(result) {
+    const el = $("verifyResults");
+    if (result.error) { el.innerHTML = '<div class="empty">' + esc(result.error) + "</div>"; return; }
+    const { poResults } = result;
+    if (!poResults.length) { el.innerHTML = '<div class="empty">No PO rows found in that paste.</div>'; return; }
+    const totalMatched = poResults.reduce((s, r) => s + r.matched, 0);
+    const totalLines = poResults.reduce((s, r) => s + r.total, 0);
+    const overallPct = totalLines ? Math.round((totalMatched / totalLines) * 100) : 0;
+
+    const bySupplier = new Map();
+    for (const r of poResults) {
+      const key = r.supplier || "(unknown supplier)";
+      if (!bySupplier.has(key)) bySupplier.set(key, { matched: 0, total: 0, pos: 0 });
+      const s = bySupplier.get(key);
+      s.matched += r.matched; s.total += r.total; s.pos += 1;
+    }
+    let html = '<div class="scoreCard ' + (overallPct >= 95 ? "good" : overallPct < 70 ? "bad" : "") + '">' +
+      '<div class="big">' + overallPct + "% overall</div>" +
+      '<div class="line">' + totalMatched + " of " + totalLines + " line items matched, across " + poResults.length + " PO" + (poResults.length === 1 ? "" : "s") + "</div></div>";
+
+    html += '<table class="supTable"><thead><tr><th>Supplier</th><th>POs</th><th>Matched</th><th>%</th></tr></thead><tbody>' +
+      Array.from(bySupplier.entries()).map(([name, s]) => {
+        const pct = s.total ? Math.round((s.matched / s.total) * 100) : 0;
+        return "<tr><td>" + esc(name) + "</td><td>" + s.pos + "</td><td>" + s.matched + "/" + s.total + "</td><td>" + pct + "%</td></tr>";
+      }).join("") + "</tbody></table>";
+
+    html += poResults.map(r => {
+      if (!r.found) {
+        return '<div class="scoreCard bad"><div class="big">PO #' + esc(r.poNo) + " - not captured yet</div>" +
+          '<div class="line">' + r.total + " line" + (r.total === 1 ? "" : "s") + " pasted, but no PO with this number has been logged here yet.</div></div>";
+      }
+      const pct = r.total ? Math.round((r.matched / r.total) * 100) : 100;
+      return '<div class="scoreCard ' + (pct >= 95 ? "good" : pct < 70 ? "bad" : "") + '">' +
+        '<div class="big">PO #' + esc(r.poNo) + " - " + pct + "%</div>" +
+        '<div class="line">' + r.matched + " of " + r.total + " line items matched" + (r.supplier ? " &middot; " + esc(r.supplier) : "") + "</div>" +
+        (r.misses.length ? '<div class="miss">Not matched: ' + esc(r.misses.join(", ")) + "</div>" : "") +
+        "</div>";
+    }).join("");
+
+    el.innerHTML = html;
+  }
+
+  // =====================================================================
+  // TABS
+  // =====================================================================
+  let activeTab = "list";
+  function switchTab(tab) {
+    activeTab = tab;
+    $("tabList").classList.toggle("active", tab === "list");
+    $("tabVerify").classList.toggle("active", tab === "verify");
+    $("list").className = tab === "list" ? "show" : "";
+    $("verify").className = tab === "verify" ? "show" : "";
+    if (tab === "list") renderList();
+    if (tab === "verify") renderVerify();
+  }
+  $("tabList").onclick = () => switchTab("list");
+  $("tabVerify").onclick = () => switchTab("verify");
+
   async function boot() {
     const signedIn = await trySilent();
     if (!signedIn) {
@@ -465,8 +673,9 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
     }
     setStatusBadge("live", "CONNECTED");
     $("auth").style.display = "none";
-    $("main").className = "show";
-    $("main").innerHTML = '<div class="loadingBox">Loading purchase orders from OneDrive&hellip;</div>';
+    $("tabs").style.display = "flex";
+    $("list").className = "show";
+    $("list").innerHTML = '<div class="loadingBox">Loading purchase orders from OneDrive&hellip;</div>';
     try { pos = await loadPOs(); } catch (e) { /* workbook may not exist yet - scan will create it */ }
     renderList();
     await scanAndLogNewPOs();
