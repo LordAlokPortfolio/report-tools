@@ -295,7 +295,12 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
   // Writes Verify results back onto every existing row that shares each
   // PO# (a resend can mean more than one row per PO#), so verification
   // status persists in the workbook itself instead of only living on
-  // screen until the next refresh. statusByPoNo: { [poNo]: {status, pct} }
+  // screen until the next refresh. DaVinci is the source of truth for the
+  // actual order data, so when lineItems/supplier are given, they REPLACE
+  // what the PDF parser guessed - Verify Status/% still records how well
+  // the automated parse matched, but the stored data itself gets
+  // corrected to what was pasted. statusByPoNo: { [poNo]: {status, pct,
+  // lineItems?, supplier?} }
   async function saveVerifyStatuses(statusByPoNo) {
     await ensureXLSX();
     const wbItem = await ensureWorkbook();
@@ -303,6 +308,8 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
     const statusIdx = HEADER.indexOf("Verify Status");
     const pctIdx = HEADER.indexOf("Verify %");
     const atIdx = HEADER.indexOf("Verified At");
+    const lineItemsIdx = HEADER.indexOf("Line Items");
+    const supplierIdx = HEADER.indexOf("Supplier");
     const now = new Date().toISOString();
     let lastErr;
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -317,6 +324,8 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
         rows[i][statusIdx] = update.status;
         rows[i][pctIdx] = update.pct;
         rows[i][atIdx] = now;
+        if (update.lineItems !== undefined) rows[i][lineItemsIdx] = update.lineItems;
+        if (update.supplier) rows[i][supplierIdx] = update.supplier;
       }
       book.Sheets[SHEET_NAME] = XLSX.utils.aoa_to_sheet(rows);
       const outArr = XLSX.write(book, { type: "array", bookType: "xlsx" });
@@ -683,7 +692,7 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
         if (hit) matched++; else misses.push(r.code + " x" + r.qty);
       }
       const supplier = daRows[0].supplier || capturedRows.map(cp => cp["Supplier"]).find(Boolean) || "";
-      poResults.push({ poNo, found: true, matched, total: daRows.length, misses, supplier });
+      poResults.push({ poNo, found: true, matched, total: daRows.length, misses, supplier, daRows });
     }
     return { poResults };
   }
@@ -784,7 +793,15 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
         const statusByPoNo = {};
         for (const r of savable) {
           const pct = r.total ? Math.round((r.matched / r.total) * 100) : 100;
-          statusByPoNo[r.poNo] = { status: pct === 100 ? "Verified" : "Needs Review", pct };
+          // DaVinci's pasted rows are the source of truth - replace the
+          // PDF-parsed line items with exactly what was pasted, even when
+          // they fully matched (keeps the stored data in DaVinci's own
+          // formatting rather than whatever the PDF happened to use).
+          statusByPoNo[r.poNo] = {
+            status: pct === 100 ? "Verified" : "Needs Review", pct,
+            lineItems: lineItemsToString(r.daRows.map(dr => ({ code: dr.code, qty: dr.qty }))),
+            supplier: r.supplier,
+          };
         }
         try {
           await saveVerifyStatuses(statusByPoNo);
