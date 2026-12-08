@@ -29,6 +29,7 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 #refreshBtn{font-size:13px;padding:6px 12px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:14px}
 .poCard{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:12px 14px;margin-bottom:10px}
 .poCard .subject{font-size:15px;font-weight:700}
+.resendBadge{display:inline-block;font-size:11px;font-weight:700;color:#8a5a00;background:#fff3cd;padding:2px 7px;border-radius:10px;vertical-align:middle}
 .poCard .meta{font-size:12px;color:#5b6b7c;margin-top:3px}
 .poCard .lines{font-size:12px;color:#4a5a6a;margin-top:6px}
 .poCard .attach{font-size:12px;margin-top:6px;color:#5b6b7c}
@@ -97,7 +98,7 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
   // parsePoFields) - everything else about the PDF's layout (description,
   // unit cost) is kept only in Extracted Text, never parsed into its own
   // column, because it wasn't reliable enough on a real sample to trust.
-  const HEADER = ["Timestamp", "Sender", "Subject", "Attachment Name", "Extracted Text", "PDF Link", "SourceFileId", "PO Number", "PO Date", "Supplier", "Line Items"];
+  const HEADER = ["Timestamp", "Sender", "Subject", "Attachment Name", "Extracted Text", "PDF Link", "SourceFileId", "PO Number", "PO Date", "Supplier", "Line Items", "Possible Resend"];
   const SCAN_INTERVAL_MS = 60000;
 
   const $ = id => document.getElementById(id);
@@ -440,13 +441,24 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
       const alreadyLogged = new Set(pos.map(p => p["SourceFileId"]).filter(Boolean));
       const files = await listIncomingPdfs(folder);
       const newFiles = files.filter(f => !alreadyLogged.has(f.id));
+      // A purchaser can resend the same PO's email (correction, or just by
+      // mistake); the email itself can't be partially moved, so every copy
+      // ends up here as its own file. Nothing is dropped - a resend might
+      // carry real changes - but once a PO# has already been logged this
+      // run or in an earlier scan, the next file with that same PO# is
+      // flagged so it's visible on screen instead of looking like a
+      // separate new order.
+      const seenPoNumbers = new Set(pos.map(p => p["PO Number"]).filter(Boolean));
       for (const f of newFiles) {
         try {
           const md = await convertOnePdf(Object.assign({ driveId: folder.driveId }, f));
           const fields = parsePoFields(md);
+          const isResend = fields.poNumber && seenPoNumbers.has(fields.poNumber);
+          if (fields.poNumber) seenPoNumbers.add(fields.poNumber);
           await appendPoRow([
             f.createdDateTime || new Date().toISOString(), "", "", f.name, md, f.webUrl || "", f.id,
             fields.poNumber, fields.poDate, fields.supplier, lineItemsToString(fields.lineItems),
+            isResend ? "yes" : "",
           ]);
         } catch (e) {
           showToast('Could not convert "' + f.name + '": ' + e.message, true);
@@ -510,8 +522,9 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
             const key = p["SourceFileId"] || (p["Timestamp"] + "|" + i);
             const isOpen = expanded.has(key);
             const title = p["PO Number"] ? "PO #" + p["PO Number"] : (p["Subject"] || p["Attachment Name"] || "(no PO#)");
+            const resendTag = p["Possible Resend"] === "yes" ? ' <span class="resendBadge">possible resend</span>' : "";
             return '<div class="poCard' + (isOpen ? " open" : "") + '" data-key="' + esc(key) + '">' +
-              '<div class="subject">' + esc(title) + "</div>" +
+              '<div class="subject">' + esc(title) + resendTag + "</div>" +
               '<div class="meta">' + [p["Supplier"], p["PO Date"], fmtWhen(p._ts)].filter(Boolean).join(" &middot; ") + "</div>" +
               (p._lineItems.length ? '<div class="lines">' + p._lineItems.length + " line" + (p._lineItems.length === 1 ? "" : "s") + ": " +
                 esc(p._lineItems.map(li => li.code + " x" + li.qty).join(", ")) + "</div>" : "") +
@@ -582,18 +595,24 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
     }
     const poResults = [];
     for (const [poNo, daRows] of byPoNo) {
-      const captured = pos.find(p => p["PO Number"] && p["PO Number"].trim() === poNo);
-      if (!captured) { poResults.push({ poNo, found: false, matched: 0, total: daRows.length, misses: [], supplier: daRows[0].supplier }); continue; }
+      // A resent PO can land as more than one captured row under the same
+      // PO# - union their line items (instead of only looking at whichever
+      // row happened to come first) so a resend with extra/corrected lines
+      // still gets matched properly.
+      const capturedRows = pos.filter(p => p["PO Number"] && p["PO Number"].trim() === poNo);
+      if (!capturedRows.length) { poResults.push({ poNo, found: false, matched: 0, total: daRows.length, misses: [], supplier: daRows[0].supplier }); continue; }
+      const combinedLineItems = [];
+      for (const cp of capturedRows) for (const li of cp._lineItems) combinedLineItems.push(li);
       let matched = 0;
       const misses = [];
       for (const r of daRows) {
-        const hit = captured._lineItems.some(li => li.code.toLowerCase() === r.code.toLowerCase() && qtyEq(li.qty, r.qty));
+        const hit = combinedLineItems.some(li => li.code.toLowerCase() === r.code.toLowerCase() && qtyEq(li.qty, r.qty));
         if (hit) matched++; else misses.push(r.code + " x" + r.qty);
       }
-      poResults.push({ poNo, found: true, matched, total: daRows.length, misses, supplier: r0Supplier(daRows, captured) });
+      const supplier = daRows[0].supplier || capturedRows.map(cp => cp["Supplier"]).find(Boolean) || "";
+      poResults.push({ poNo, found: true, matched, total: daRows.length, misses, supplier });
     }
     return { poResults };
-    function r0Supplier(daRows, captured) { return daRows[0].supplier || captured["Supplier"] || ""; }
   }
   function renderVerify() {
     $("verify").innerHTML =
