@@ -687,8 +687,41 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
     }
     return { poResults };
   }
+  // Unique by PO# (a resend can produce more than one captured row under
+  // the same PO#) - if any row for a PO# is Verified, the PO counts as
+  // Verified; else Needs Review if any row says so; else not checked yet.
+  function verifyQueueSummary() {
+    const statusByPo = new Map();
+    for (const p of pos) {
+      const poNo = p["PO Number"];
+      if (!poNo) continue;
+      const status = p["Verify Status"] || "";
+      const current = statusByPo.get(poNo) || "";
+      if (current !== "Verified" && (status === "Verified" || (status === "Needs Review" && current !== "Needs Review") || !current)) {
+        statusByPo.set(poNo, status || current);
+      }
+    }
+    const total = statusByPo.size;
+    const verified = [], needsReview = [], notChecked = [];
+    for (const [poNo, status] of statusByPo) {
+      (status === "Verified" ? verified : status === "Needs Review" ? needsReview : notChecked).push(poNo);
+    }
+    return { total, verified, needsReview, notChecked };
+  }
+  function renderVerifyQueue() {
+    const s = verifyQueueSummary();
+    const el = $("verifyQueue");
+    if (!el) return;
+    if (!s.total) { el.innerHTML = '<div class="hint">No POs captured yet - nothing to verify.</div>'; return; }
+    el.innerHTML =
+      '<div class="scoreCard"><div class="big">' + s.verified.length + " of " + s.total + " POs verified</div>" +
+      (s.needsReview.length ? '<div class="miss">Needs review: ' + esc(s.needsReview.join(", ")) + "</div>" : "") +
+      (s.notChecked.length ? '<div class="line">Not checked yet - paste these next: <b>' + esc(s.notChecked.join(", ")) + "</b></div>" : "") +
+      "</div>";
+  }
   function renderVerify() {
     $("verify").innerHTML =
+      '<div id="verifyQueue"></div>' +
       '<div class="field"><label>Paste DaVinci PO rows</label>' +
       '<textarea id="verifyPaste" placeholder="Paste straight from Excel: header row + data rows, tab-separated. Needs PO No, an item-code column (INVENTORY ID / ID), and QTY."></textarea>' +
       '<div class="hint">Columns recognized: PO No, INVENTORY ID/ID, QTY, Supplier Name/ID - same headers as your PO dump workbook.</div></div>' +
@@ -698,6 +731,7 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
       const result = runVerify($("verifyPaste").value);
       renderVerifyResults(result);
     };
+    renderVerifyQueue();
   }
   function renderVerifyResults(result) {
     const el = $("verifyResults");
@@ -757,6 +791,7 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
           pos = await loadPOs();
           showToast("Saved verify status for " + savable.length + " PO" + (savable.length === 1 ? "" : "s"));
           btn.textContent = "Saved";
+          renderVerifyQueue();
         } catch (e) {
           showToast("Could not save: " + e.message, true);
           btn.disabled = false; btn.textContent = "Save these results (" + savable.length + ")";
