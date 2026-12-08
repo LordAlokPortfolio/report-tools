@@ -139,17 +139,21 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
   }
   // Same PDF-to-text engine as the "PDF to Markdown (Local)" Chrome
   // extension this replaces - loaded from CDN instead of bundled, same way
-  // MSAL/XLSX already are in this toolkit.
+  // MSAL/XLSX already are in this toolkit. Unlike those, pdf.js v4 only
+  // ships as an ES module (no classic <script>-loadable build), so this
+  // uses a dynamic import() instead of appending a <script> tag.
+  let pdfjsLib = null;
   async function ensurePdfJs() {
-    if (window.pdfjsLib) return;
+    if (pdfjsLib) return pdfjsLib;
     const urls = [
-      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.min.js",
-      "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/build/pdf.min.js",
+      "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/build/pdf.min.mjs",
+      "https://unpkg.com/pdfjs-dist@4.0.379/build/pdf.min.mjs",
     ];
     let lastErr;
-    for (const u of urls) { try { await loadScript(u); if (window.pdfjsLib) break; } catch (e) { lastErr = e; } }
-    if (!window.pdfjsLib) throw lastErr || new Error("PDF library did not load.");
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.js";
+    for (const u of urls) { try { pdfjsLib = await import(/* webpackIgnore: true */ u); break; } catch (e) { lastErr = e; } }
+    if (!pdfjsLib) throw lastErr || new Error("PDF library did not load.");
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/build/pdf.worker.min.mjs";
+    return pdfjsLib;
   }
   function showSignInNeeded(msg) {
     $("status").textContent = msg;
