@@ -38,6 +38,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .poCard.open .snippet{max-height:none}
 .poCard .expandBtn{font-size:12px;color:#1e5a96;background:none;border:none;padding:4px 0;margin-top:4px}
 .empty{padding:40px 16px;text-align:center;color:#5b6b7c}
+.scanErrors{background:#fdecea;border:1px solid #e8b4ac;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:13px;color:#8a2e22}
+.scanErrors ul{margin:6px 0 0;padding-left:18px}
 .loadingBox{padding:20px 16px;text-align:center;color:#5b6b7c}
 .field{margin-bottom:12px}
 .field label{display:block;font-size:12px;font-weight:700;color:#5b6b7c;text-transform:uppercase;letter-spacing:.03em;margin-bottom:5px}
@@ -428,6 +430,7 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
   }
   let scanning = false;
   let lastScanAt = null;
+  let lastScanErrors = [];
   async function scanAndLogNewPOs() {
     if (scanning) return;
     scanning = true;
@@ -449,6 +452,8 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
       // flagged so it's visible on screen instead of looking like a
       // separate new order.
       const seenPoNumbers = new Set(pos.map(p => p["PO Number"]).filter(Boolean));
+      let succeeded = 0;
+      lastScanErrors = [];
       for (const f of newFiles) {
         try {
           const md = await convertOnePdf(Object.assign({ driveId: folder.driveId }, f));
@@ -460,11 +465,15 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
             fields.poNumber, fields.poDate, fields.supplier, lineItemsToString(fields.lineItems),
             isResend ? "yes" : "",
           ]);
+          succeeded++;
         } catch (e) {
-          showToast('Could not convert "' + f.name + '": ' + e.message, true);
+          lastScanErrors.push({ name: f.name, message: e.message });
         }
       }
-      if (newFiles.length) showToast("Logged " + newFiles.length + " new PO" + (newFiles.length === 1 ? "" : "s"));
+      if (newFiles.length) {
+        if (succeeded === newFiles.length) showToast("Logged " + succeeded + " new PO" + (succeeded === 1 ? "" : "s"));
+        else showToast("Logged " + succeeded + " of " + newFiles.length + " - " + (newFiles.length - succeeded) + " failed, see below", true);
+      }
       lastScanAt = Date.now();
       pos = await loadPOs();
       renderList();
@@ -513,6 +522,8 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
       .sort((a, b) => b._ts - a._ts);
     el.innerHTML =
       '<div id="statusLine">' + (lastScanAt ? "Last scanned " + fmtWhen(lastScanAt) : "Scanning…") + "</div>" +
+      (lastScanErrors.length ? '<div class="scanErrors">' + lastScanErrors.length + " file" + (lastScanErrors.length === 1 ? "" : "s") + " failed to convert last scan:<ul>" +
+        lastScanErrors.map(e => "<li><b>" + esc(e.name) + "</b>: " + esc(e.message) + "</li>").join("") + "</ul></div>" : "") +
       '<div class="topRow"><span>' + visible.length + " of " + pos.length + '</span>' +
       '<button type="button" id="refreshBtn">Scan now</button></div>' +
       '<input type="text" id="searchInput" placeholder="Search PO#, supplier, subject, PO text..." value="' + esc(search) + '">' +
