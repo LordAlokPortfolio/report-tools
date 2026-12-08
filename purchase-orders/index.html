@@ -36,8 +36,6 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .poTable th,.poTable td{padding:7px 10px;border-bottom:1px solid #eef2f6;text-align:left;vertical-align:top}
 .poTable thead th{font-weight:700;color:#5b6b7c;border-bottom:2px solid #dde3ea}
 .poTable td a{color:#1e5a96;text-decoration:none}
-.expandBtn{display:block;font-size:12px;color:#1e5a96;background:none;border:none;padding:4px 0 0;margin:0}
-.snippet{font-size:13px;color:#4a5a6a;white-space:pre-wrap}
 .empty{padding:40px 16px;text-align:center;color:#5b6b7c}
 .scanErrors{background:#fdecea;border:1px solid #e8b4ac;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:13px;color:#8a2e22}
 .scanErrors ul{margin:6px 0 0;padding-left:18px}
@@ -59,7 +57,7 @@ table.supTable{width:100%;border-collapse:collapse;margin-bottom:14px;font-size:
 table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-bottom:1px solid #eef2f6}
 </style></head><body>
 <header><span>Purchase Orders</span><span id="src" class="badge off">NOT CONNECTED</span></header>
-<div id="buildInfo">Build: v4</div>
+<div id="buildInfo">Build: v5</div>
 <div id="toast"></div>
 <div id="auth">
   <div id="status">Loading...</div>
@@ -97,13 +95,12 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
   // doesn't exist yet.
   const WORKBOOK_FILENAME = "Purchase Orders 2027.xlsx";
   const SHEET_NAME = "PO Inbox";
-  // SourceFileId is the de-dup key (the PDF's own OneDrive item id) so
-  // re-scanning the folder never logs the same PO twice. PO Number/Date/
-  // Supplier/Line Items are parsed out of the extracted text (see
-  // parsePoFields) - everything else about the PDF's layout (description,
-  // unit cost) is kept only in Extracted Text, never parsed into its own
-  // column, because it wasn't reliable enough on a real sample to trust.
-  const HEADER = ["Timestamp", "Sender", "Subject", "Attachment Name", "Extracted Text", "PDF Link", "SourceFileId", "PO Number", "PO Date", "Supplier", "Line Items", "Possible Resend", "Verify Status", "Verify %", "Verified At"];
+  // Flat, one row per line item - same shape as the DaVinci PO dump
+  // (tblINVENTORY_PO.xlsx), not one row per PDF. A PO with 4 items is 4
+  // rows here, each repeating PO No/PO Date/Supplier, exactly like that
+  // dump does. SourceFileId/Timestamp/Attachment Name/PDF Link are the
+  // PDF-level metadata, repeated on each of that PDF's item rows.
+  const HEADER = ["PO No", "PO Date", "Supplier", "Item Code", "Qty", "Timestamp", "Attachment Name", "PDF Link", "SourceFileId", "Possible Resend", "Verify Status", "Verify %", "Verified At"];
   const SCAN_INTERVAL_MS = 60000;
 
   const $ = id => document.getElementById(id);
@@ -265,8 +262,9 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
   }
   // Re-fetches fresh content + eTag each attempt and writes with If-Match,
   // so two near-simultaneous appends (e.g. two tabs open) can't silently
-  // overwrite each other's row.
-  async function appendPoRow(row) {
+  // overwrite each other's rows. newRows: array of row-arrays (one PDF can
+  // add several, one per line item).
+  async function appendPoRows(newRows) {
     await ensureXLSX();
     const wbItem = await ensureWorkbook();
     let lastErr;
@@ -276,7 +274,7 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
       const book = XLSX.read(buf, { type: "array" });
       const rows = readPoRows(book);
       if (!rows.length) rows.push(HEADER.slice());
-      rows.push(row);
+      for (const r of newRows) rows.push(r);
       book.Sheets[SHEET_NAME] = XLSX.utils.aoa_to_sheet(rows);
       if (!book.SheetNames.includes(SHEET_NAME)) book.SheetNames.push(SHEET_NAME);
       const outArr = XLSX.write(book, { type: "array", bookType: "xlsx" });
@@ -292,42 +290,61 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
     }
     throw lastErr || new Error("Could not save after 3 attempts.");
   }
-  // Writes Verify results back onto every existing row that shares each
-  // PO# (a resend can mean more than one row per PO#), so verification
-  // status persists in the workbook itself instead of only living on
-  // screen until the next refresh. DaVinci is the source of truth for the
-  // actual order data, so when lineItems/supplier are given, they REPLACE
-  // what the PDF parser guessed - Verify Status/% still records how well
-  // the automated parse matched, but the stored data itself gets
-  // corrected to what was pasted. statusByPoNo: { [poNo]: {status, pct,
-  // lineItems?, supplier?} }
-  async function saveVerifyStatuses(statusByPoNo) {
+  // DaVinci is the source of truth for the actual order data. For every PO#
+  // in resultsByPoNo, this DELETES all of that PO's existing item rows and
+  // replaces them with fresh rows built from exactly what was pasted
+  // (resultsByPoNo[poNo].daRows), carrying forward the original PDF-level
+  // metadata (Timestamp/Attachment Name/PDF Link/SourceFileId/Possible
+  // Resend) from whichever old row is replaced first. Verify Status/%
+  // still records how well the automated PDF parse matched, but the
+  // stored Item Code/Qty/Supplier become DaVinci's own values.
+  // resultsByPoNo: { [poNo]: {status, pct, daRows: [{code,qty}], supplier} }
+  async function saveVerifyStatuses(resultsByPoNo) {
     await ensureXLSX();
     const wbItem = await ensureWorkbook();
-    const poIdx = HEADER.indexOf("PO Number");
-    const statusIdx = HEADER.indexOf("Verify Status");
-    const pctIdx = HEADER.indexOf("Verify %");
-    const atIdx = HEADER.indexOf("Verified At");
-    const lineItemsIdx = HEADER.indexOf("Line Items");
-    const supplierIdx = HEADER.indexOf("Supplier");
+    const idx = name => HEADER.indexOf(name);
+    const poIdx = idx("PO No");
     const now = new Date().toISOString();
     let lastErr;
     for (let attempt = 0; attempt < 3; attempt++) {
       const meta = await graph(`/drives/${wbItem.driveId}/items/${wbItem.id}?$select=eTag`);
       const buf = await fetchWorkbookArrayBuffer(wbItem);
       const book = XLSX.read(buf, { type: "array" });
-      const rows = readPoRows(book);
-      for (let i = 1; i < rows.length; i++) {
-        const poNo = (rows[i][poIdx] || "").toString().trim();
-        const update = poNo && statusByPoNo[poNo];
-        if (!update) continue;
-        rows[i][statusIdx] = update.status;
-        rows[i][pctIdx] = update.pct;
-        rows[i][atIdx] = now;
-        if (update.lineItems !== undefined) rows[i][lineItemsIdx] = update.lineItems;
-        if (update.supplier) rows[i][supplierIdx] = update.supplier;
+      const allRows = readPoRows(book);
+      const header = allRows[0] || HEADER.slice();
+      const body = allRows.slice(1);
+      const newBody = [];
+      const replaced = new Set();
+      for (const r of body) {
+        const poNo = (r[poIdx] || "").toString().trim();
+        const update = poNo && resultsByPoNo[poNo];
+        if (!update) { newBody.push(r); continue; }
+        if (replaced.has(poNo)) continue; // this PO's rows already written below
+        replaced.add(poNo);
+        const carry = {
+          timestamp: r[idx("Timestamp")], attachment: r[idx("Attachment Name")],
+          pdfLink: r[idx("PDF Link")], sourceFileId: r[idx("SourceFileId")], resend: r[idx("Possible Resend")],
+        };
+        const items = update.daRows.length ? update.daRows : [{ code: "", qty: "" }];
+        for (const it of items) {
+          const row = new Array(HEADER.length).fill("");
+          row[idx("PO No")] = poNo;
+          row[idx("PO Date")] = r[idx("PO Date")];
+          row[idx("Supplier")] = update.supplier || r[idx("Supplier")];
+          row[idx("Item Code")] = it.code;
+          row[idx("Qty")] = it.qty;
+          row[idx("Timestamp")] = carry.timestamp;
+          row[idx("Attachment Name")] = carry.attachment;
+          row[idx("PDF Link")] = carry.pdfLink;
+          row[idx("SourceFileId")] = carry.sourceFileId;
+          row[idx("Possible Resend")] = carry.resend;
+          row[idx("Verify Status")] = update.status;
+          row[idx("Verify %")] = update.pct;
+          row[idx("Verified At")] = now;
+          newBody.push(row);
+        }
       }
-      book.Sheets[SHEET_NAME] = XLSX.utils.aoa_to_sheet(rows);
+      book.Sheets[SHEET_NAME] = XLSX.utils.aoa_to_sheet([header, ...newBody]);
       const outArr = XLSX.write(book, { type: "array", bookType: "xlsx" });
       const outBlob = new Blob([outArr], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       try {
@@ -351,14 +368,15 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
       const o = {};
       HEADER.forEach((name, i) => o[name] = r[i] !== undefined ? String(r[i]) : "");
       o._ts = new Date(o["Timestamp"]).getTime() || 0;
-      o._lineItems = parseLineItemsString(o["Line Items"]);
       return o;
     });
   }
 
   // =====================================================================
   // PDF -> MARKDOWN (ported directly from the "PDF to Markdown (Local)"
-  // extension's convert.js - same algorithm, nothing changed)
+  // extension's convert.js - same algorithm, nothing changed). Used only
+  // as scratch text to pull fields out of (see parsePoFields) - the full
+  // text itself is not stored.
   // =====================================================================
   async function pdfToMarkdown(pdf) {
     const pages = [];
@@ -429,9 +447,7 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
   // Ship To, and the Item#/Qty/Unit/ItemCode prefix of each table row all
   // extract cleanly and in order. The DESCRIPTION/Category/Tag/Unit Cost
   // text gets scrambled whenever a cell wraps to a second line, so none of
-  // that is parsed into its own field - Extracted Text keeps the full raw
-  // text for a human to read, but nothing downstream (the Verify match)
-  // depends on the parts that aren't reliable yet.
+  // that is parsed into its own field or stored anywhere.
   // =====================================================================
   function parsePoFields(text) {
     const clean = String(text || "").replace(/^#+\s*/gm, "").replace(/<!--.*?-->/g, "");
@@ -450,15 +466,6 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
       supplier: supplierMatch ? supplierMatch[1].trim() : "",
       lineItems,
     };
-  }
-  function lineItemsToString(lineItems) {
-    return (lineItems || []).map(li => li.code + ":" + li.qty).join("; ");
-  }
-  function parseLineItemsString(str) {
-    return String(str || "").split(";").map(s => s.trim()).filter(Boolean).map(s => {
-      const idx = s.lastIndexOf(":");
-      return idx === -1 ? { code: s, qty: "" } : { code: s.slice(0, idx).trim(), qty: s.slice(idx + 1).trim() };
-    });
   }
   function qtyEq(a, b) {
     const na = parseFloat(a), nb = parseFloat(b);
@@ -507,7 +514,7 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
       // run or in an earlier scan, the next file with that same PO# is
       // flagged so it's visible on screen instead of looking like a
       // separate new order.
-      const seenPoNumbers = new Set(pos.map(p => p["PO Number"]).filter(Boolean));
+      const seenPoNumbers = new Set(pos.map(p => p["PO No"]).filter(Boolean));
       let succeeded = 0;
       lastScanErrors = [];
       for (const f of newFiles) {
@@ -516,11 +523,13 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
           const fields = parsePoFields(md);
           const isResend = fields.poNumber && seenPoNumbers.has(fields.poNumber);
           if (fields.poNumber) seenPoNumbers.add(fields.poNumber);
-          await appendPoRow([
-            f.createdDateTime || new Date().toISOString(), "", "", f.name, md, f.webUrl || "", f.id,
-            fields.poNumber, fields.poDate, fields.supplier, lineItemsToString(fields.lineItems),
+          const items = fields.lineItems.length ? fields.lineItems : [{ code: "", qty: "" }];
+          const rows = items.map(li => [
+            fields.poNumber, fields.poDate, fields.supplier, li.code, li.qty,
+            f.createdDateTime || new Date().toISOString(), f.name, f.webUrl || "", f.id,
             isResend ? "yes" : "", "", "", "",
           ]);
+          await appendPoRows(rows);
           succeeded++;
         } catch (e) {
           lastScanErrors.push({ name: f.name, message: e.message });
@@ -565,16 +574,16 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
   }
 
   // =====================================================================
-  // LIST (a live feed, nothing to fill in by hand)
+  // LIST - flat table, one row per line item, same shape as the DaVinci
+  // PO dump. Nothing to fill in by hand.
   // =====================================================================
   let pos = [];
   let search = "";
-  const expanded = new Set();
   function renderList() {
     const el = $("list");
     const q = search.trim().toLowerCase();
     const visible = (!q ? pos.slice() : pos.filter(p =>
-      (p["Sender"] + " " + p["Subject"] + " " + p["Attachment Name"] + " " + p["Extracted Text"] + " " + p["PO Number"] + " " + p["Supplier"]).toLowerCase().includes(q)))
+      (p["PO No"] + " " + p["Supplier"] + " " + p["Item Code"]).toLowerCase().includes(q)))
       .sort((a, b) => b._ts - a._ts);
     el.innerHTML =
       '<div id="statusLine">' + (lastScanAt ? "Last scanned " + fmtWhen(lastScanAt) : "Scanning…") + "</div>" +
@@ -582,50 +591,31 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
         lastScanErrors.map(e => "<li><b>" + esc(e.name) + "</b>: " + esc(e.message) + "</li>").join("") + "</ul></div>" : "") +
       '<div class="topRow"><span>' + visible.length + " of " + pos.length + '</span>' +
       '<button type="button" id="refreshBtn">Scan now</button></div>' +
-      '<input type="text" id="searchInput" placeholder="Search PO#, supplier, subject, PO text..." value="' + esc(search) + '">' +
+      '<input type="text" id="searchInput" placeholder="Search PO#, supplier, item code..." value="' + esc(search) + '">' +
       (pos.length
         ? (visible.length ? renderPoTable(visible) : '<div class="empty">No purchase orders match that search.</div>')
         : '<div class="empty">No purchase orders logged yet.</div>');
     $("refreshBtn").onclick = scanAndLogNewPOs;
     $("searchInput").oninput = e => { search = e.target.value; renderList(); };
-    el.querySelectorAll(".expandBtn").forEach(b => b.onclick = () => {
-      const key = b.dataset.key;
-      if (expanded.has(key)) expanded.delete(key); else expanded.add(key);
-      renderList();
-    });
   }
-  // One row per line item (same flat shape as the DaVinci PO dump: PO No,
-  // PO Date, Supplier, item code, qty) instead of one blob of raw text per
-  // PO, so it reads as a table you can compare against that dump directly.
+  function verifyCellFor(p) {
+    return p["Verify Status"] === "Verified" ? '<span class="verifyOk">&#10003; Verified</span>'
+      : p["Verify Status"] === "Needs Review" ? '<span class="verifyBad">' + esc(p["Verify %"]) + "% - review</span>"
+      : '<span class="verifyNone">not checked</span>';
+  }
   function renderPoTable(visible) {
-    const rows = [];
-    visible.forEach((p, i) => {
-      const key = p["SourceFileId"] || (p["Timestamp"] + "|" + i);
-      const resendTag = p["Possible Resend"] === "yes" ? ' <span class="resendBadge">resend</span>' : "";
-      const items = p._lineItems.length ? p._lineItems : [{ code: "", qty: "" }];
-      const verifyCell = p["Verify Status"] === "Verified" ? '<span class="verifyOk">&#10003; Verified</span>'
-        : p["Verify Status"] === "Needs Review" ? '<span class="verifyBad">' + esc(p["Verify %"]) + "% - review</span>"
-        : '<span class="verifyNone">not checked</span>';
-      items.forEach((li, j) => {
-        rows.push("<tr>" +
-          (j === 0 ? '<td rowspan="' + items.length + '">' + esc(p["PO Number"] || "-") + resendTag + "</td>" +
-            '<td rowspan="' + items.length + '">' + esc(p["PO Date"] || "") + "</td>" +
-            '<td rowspan="' + items.length + '">' + esc(p["Supplier"] || "") + "</td>" : "") +
-          "<td>" + esc(li.code || "-") + "</td>" +
-          "<td>" + esc(li.qty || "") + "</td>" +
-          (j === 0 ? '<td rowspan="' + items.length + '">' + verifyCell + "</td>" +
-            '<td rowspan="' + items.length + '">' +
-            (p["PDF Link"] ? '<a href="' + esc(p["PDF Link"]) + '" target="_blank" rel="noopener">PDF</a>' : esc(p["Attachment Name"] || "")) +
-            '<button type="button" class="expandBtn" data-key="' + esc(key) + '">' + (expanded.has(key) ? "hide text" : "raw text") + "</button></td>" : "") +
-          "</tr>");
-        if (j === 0 && expanded.has(key)) {
-          rows.push('<tr><td colspan="7"><div class="snippet open">' + esc(p["Extracted Text"]) + "</div></td></tr>");
-        }
-      });
-    });
+    const rows = visible.map(p => "<tr>" +
+      "<td>" + esc(p["PO No"] || "-") + (p["Possible Resend"] === "yes" ? ' <span class="resendBadge">resend</span>' : "") + "</td>" +
+      "<td>" + esc(p["PO Date"] || "") + "</td>" +
+      "<td>" + esc(p["Supplier"] || "") + "</td>" +
+      "<td>" + esc(p["Item Code"] || "-") + "</td>" +
+      "<td>" + esc(p["Qty"] || "") + "</td>" +
+      "<td>" + verifyCellFor(p) + "</td>" +
+      "<td>" + (p["PDF Link"] ? '<a href="' + esc(p["PDF Link"]) + '" target="_blank" rel="noopener">PDF</a>' : esc(p["Attachment Name"] || "")) + "</td>" +
+      "</tr>").join("");
     return '<div class="tableWrap"><table class="poTable"><thead><tr>' +
       "<th>PO No</th><th>PO Date</th><th>Supplier</th><th>Item Code</th><th>Qty</th><th>Verify</th><th></th>" +
-      "</tr></thead><tbody>" + rows.join("") + "</tbody></table></div>";
+      "</tr></thead><tbody>" + rows + "</tbody></table></div>";
   }
 
   // =====================================================================
@@ -678,17 +668,15 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
     const poResults = [];
     for (const [poNo, daRows] of byPoNo) {
       // A resent PO can land as more than one captured row under the same
-      // PO# - union their line items (instead of only looking at whichever
-      // row happened to come first) so a resend with extra/corrected lines
-      // still gets matched properly.
-      const capturedRows = pos.filter(p => p["PO Number"] && p["PO Number"].trim() === poNo);
+      // PO# - compare against all of them combined (instead of only
+      // whichever row happened to come first) so a resend with extra/
+      // corrected lines still gets matched properly.
+      const capturedRows = pos.filter(p => p["PO No"] && p["PO No"].trim() === poNo);
       if (!capturedRows.length) { poResults.push({ poNo, found: false, matched: 0, total: daRows.length, misses: [], supplier: daRows[0].supplier }); continue; }
-      const combinedLineItems = [];
-      for (const cp of capturedRows) for (const li of cp._lineItems) combinedLineItems.push(li);
       let matched = 0;
       const misses = [];
       for (const r of daRows) {
-        const hit = combinedLineItems.some(li => li.code.toLowerCase() === r.code.toLowerCase() && qtyEq(li.qty, r.qty));
+        const hit = capturedRows.some(cp => (cp["Item Code"] || "").toLowerCase() === r.code.toLowerCase() && qtyEq(cp["Qty"], r.qty));
         if (hit) matched++; else misses.push(r.code + " x" + r.qty);
       }
       const supplier = daRows[0].supplier || capturedRows.map(cp => cp["Supplier"]).find(Boolean) || "";
@@ -702,7 +690,7 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
   function verifyQueueSummary() {
     const statusByPo = new Map();
     for (const p of pos) {
-      const poNo = p["PO Number"];
+      const poNo = p["PO No"];
       if (!poNo) continue;
       const status = p["Verify Status"] || "";
       const current = statusByPo.get(poNo) || "";
@@ -790,21 +778,20 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
       $("saveVerifyBtn").onclick = async () => {
         const btn = $("saveVerifyBtn");
         btn.disabled = true; btn.textContent = "Saving…";
-        const statusByPoNo = {};
+        const resultsByPoNo = {};
         for (const r of savable) {
           const pct = r.total ? Math.round((r.matched / r.total) * 100) : 100;
-          // DaVinci's pasted rows are the source of truth - replace the
-          // PDF-parsed line items with exactly what was pasted, even when
-          // they fully matched (keeps the stored data in DaVinci's own
-          // formatting rather than whatever the PDF happened to use).
-          statusByPoNo[r.poNo] = {
+          // DaVinci's pasted rows are the source of truth - the stored
+          // item rows get replaced with exactly what was pasted, even on
+          // a 100% match (keeps the data in DaVinci's own formatting).
+          resultsByPoNo[r.poNo] = {
             status: pct === 100 ? "Verified" : "Needs Review", pct,
-            lineItems: lineItemsToString(r.daRows.map(dr => ({ code: dr.code, qty: dr.qty }))),
+            daRows: r.daRows.map(dr => ({ code: dr.code, qty: dr.qty })),
             supplier: r.supplier,
           };
         }
         try {
-          await saveVerifyStatuses(statusByPoNo);
+          await saveVerifyStatuses(resultsByPoNo);
           pos = await loadPOs();
           showToast("Saved verify status for " + savable.length + " PO" + (savable.length === 1 ? "" : "s"));
           btn.textContent = "Saved";
