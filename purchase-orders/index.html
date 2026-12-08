@@ -28,6 +28,9 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .topRow span{font-size:12px;color:#5b6b7c}
 #refreshBtn{font-size:13px;padding:6px 12px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:14px}
 .resendBadge{display:inline-block;font-size:11px;font-weight:700;color:#8a5a00;background:#fff3cd;padding:2px 7px;border-radius:10px;vertical-align:middle}
+.verifyOk{color:#2e9e5b;font-weight:700}
+.verifyBad{color:#c0392b;font-weight:700}
+.verifyNone{color:#8a97a3}
 .tableWrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .poTable{width:100%;border-collapse:collapse;font-size:13px;background:#fff;white-space:nowrap}
 .poTable th,.poTable td{padding:7px 10px;border-bottom:1px solid #eef2f6;text-align:left;vertical-align:top}
@@ -44,6 +47,8 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .field textarea{width:100%;min-height:140px;padding:10px;font-size:14px;font-family:ui-monospace,Menlo,monospace;border:1px solid #9aa7b5;border-radius:8px}
 .field .hint{font-size:12px;color:#5b6b7c;margin-top:4px}
 #compareBtn{width:100%;font-size:16px;font-weight:700;padding:14px;margin-top:4px;border:none;border-radius:8px;background:#1e5a96;color:#fff}
+#saveVerifyBtn{width:100%;font-size:16px;font-weight:700;padding:14px;margin-top:4px;border:none;border-radius:8px;background:#2e9e5b;color:#fff}
+#saveVerifyBtn:disabled{opacity:.6}
 .scoreCard{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:12px 14px;margin-bottom:10px}
 .scoreCard .big{font-size:20px;font-weight:700}
 .scoreCard.good .big{color:#2e9e5b}
@@ -98,7 +103,7 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
   // parsePoFields) - everything else about the PDF's layout (description,
   // unit cost) is kept only in Extracted Text, never parsed into its own
   // column, because it wasn't reliable enough on a real sample to trust.
-  const HEADER = ["Timestamp", "Sender", "Subject", "Attachment Name", "Extracted Text", "PDF Link", "SourceFileId", "PO Number", "PO Date", "Supplier", "Line Items", "Possible Resend"];
+  const HEADER = ["Timestamp", "Sender", "Subject", "Attachment Name", "Extracted Text", "PDF Link", "SourceFileId", "PO Number", "PO Date", "Supplier", "Line Items", "Possible Resend", "Verify Status", "Verify %", "Verified At"];
   const SCAN_INTERVAL_MS = 60000;
 
   const $ = id => document.getElementById(id);
@@ -287,6 +292,46 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
     }
     throw lastErr || new Error("Could not save after 3 attempts.");
   }
+  // Writes Verify results back onto every existing row that shares each
+  // PO# (a resend can mean more than one row per PO#), so verification
+  // status persists in the workbook itself instead of only living on
+  // screen until the next refresh. statusByPoNo: { [poNo]: {status, pct} }
+  async function saveVerifyStatuses(statusByPoNo) {
+    await ensureXLSX();
+    const wbItem = await ensureWorkbook();
+    const poIdx = HEADER.indexOf("PO Number");
+    const statusIdx = HEADER.indexOf("Verify Status");
+    const pctIdx = HEADER.indexOf("Verify %");
+    const atIdx = HEADER.indexOf("Verified At");
+    const now = new Date().toISOString();
+    let lastErr;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const meta = await graph(`/drives/${wbItem.driveId}/items/${wbItem.id}?$select=eTag`);
+      const buf = await fetchWorkbookArrayBuffer(wbItem);
+      const book = XLSX.read(buf, { type: "array" });
+      const rows = readPoRows(book);
+      for (let i = 1; i < rows.length; i++) {
+        const poNo = (rows[i][poIdx] || "").toString().trim();
+        const update = poNo && statusByPoNo[poNo];
+        if (!update) continue;
+        rows[i][statusIdx] = update.status;
+        rows[i][pctIdx] = update.pct;
+        rows[i][atIdx] = now;
+      }
+      book.Sheets[SHEET_NAME] = XLSX.utils.aoa_to_sheet(rows);
+      const outArr = XLSX.write(book, { type: "array", bookType: "xlsx" });
+      const outBlob = new Blob([outArr], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      try {
+        await graph(`/drives/${wbItem.driveId}/items/${wbItem.id}/content`, "PUT", outBlob, null, { "if-match": meta.eTag });
+        return;
+      } catch (e) {
+        lastErr = e;
+        if (e.status === 412) continue;
+        throw e;
+      }
+    }
+    throw lastErr || new Error("Could not save verify results after 3 attempts.");
+  }
   async function loadPOs() {
     await ensureXLSX();
     const wbItem = await ensureWorkbook();
@@ -465,7 +510,7 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
           await appendPoRow([
             f.createdDateTime || new Date().toISOString(), "", "", f.name, md, f.webUrl || "", f.id,
             fields.poNumber, fields.poDate, fields.supplier, lineItemsToString(fields.lineItems),
-            isResend ? "yes" : "",
+            isResend ? "yes" : "", "", "", "",
           ]);
           succeeded++;
         } catch (e) {
@@ -549,6 +594,9 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
       const key = p["SourceFileId"] || (p["Timestamp"] + "|" + i);
       const resendTag = p["Possible Resend"] === "yes" ? ' <span class="resendBadge">resend</span>' : "";
       const items = p._lineItems.length ? p._lineItems : [{ code: "", qty: "" }];
+      const verifyCell = p["Verify Status"] === "Verified" ? '<span class="verifyOk">&#10003; Verified</span>'
+        : p["Verify Status"] === "Needs Review" ? '<span class="verifyBad">' + esc(p["Verify %"]) + "% - review</span>"
+        : '<span class="verifyNone">not checked</span>';
       items.forEach((li, j) => {
         rows.push("<tr>" +
           (j === 0 ? '<td rowspan="' + items.length + '">' + esc(p["PO Number"] || "-") + resendTag + "</td>" +
@@ -556,17 +604,18 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
             '<td rowspan="' + items.length + '">' + esc(p["Supplier"] || "") + "</td>" : "") +
           "<td>" + esc(li.code || "-") + "</td>" +
           "<td>" + esc(li.qty || "") + "</td>" +
-          (j === 0 ? '<td rowspan="' + items.length + '">' +
+          (j === 0 ? '<td rowspan="' + items.length + '">' + verifyCell + "</td>" +
+            '<td rowspan="' + items.length + '">' +
             (p["PDF Link"] ? '<a href="' + esc(p["PDF Link"]) + '" target="_blank" rel="noopener">PDF</a>' : esc(p["Attachment Name"] || "")) +
             '<button type="button" class="expandBtn" data-key="' + esc(key) + '">' + (expanded.has(key) ? "hide text" : "raw text") + "</button></td>" : "") +
           "</tr>");
         if (j === 0 && expanded.has(key)) {
-          rows.push('<tr><td colspan="6"><div class="snippet open">' + esc(p["Extracted Text"]) + "</div></td></tr>");
+          rows.push('<tr><td colspan="7"><div class="snippet open">' + esc(p["Extracted Text"]) + "</div></td></tr>");
         }
       });
     });
     return '<div class="tableWrap"><table class="poTable"><thead><tr>' +
-      "<th>PO No</th><th>PO Date</th><th>Supplier</th><th>Item Code</th><th>Qty</th><th></th>" +
+      "<th>PO No</th><th>PO Date</th><th>Supplier</th><th>Item Code</th><th>Qty</th><th>Verify</th><th></th>" +
       "</tr></thead><tbody>" + rows.join("") + "</tbody></table></div>";
   }
 
@@ -689,7 +738,31 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
         "</div>";
     }).join("");
 
+    const savable = poResults.filter(r => r.found);
+    html += savable.length
+      ? '<button type="button" id="saveVerifyBtn">Save these results (' + savable.length + " PO" + (savable.length === 1 ? "" : "s") + ")</button>"
+      : "";
     el.innerHTML = html;
+    if (savable.length) {
+      $("saveVerifyBtn").onclick = async () => {
+        const btn = $("saveVerifyBtn");
+        btn.disabled = true; btn.textContent = "Saving…";
+        const statusByPoNo = {};
+        for (const r of savable) {
+          const pct = r.total ? Math.round((r.matched / r.total) * 100) : 100;
+          statusByPoNo[r.poNo] = { status: pct === 100 ? "Verified" : "Needs Review", pct };
+        }
+        try {
+          await saveVerifyStatuses(statusByPoNo);
+          pos = await loadPOs();
+          showToast("Saved verify status for " + savable.length + " PO" + (savable.length === 1 ? "" : "s"));
+          btn.textContent = "Saved";
+        } catch (e) {
+          showToast("Could not save: " + e.message, true);
+          btn.disabled = false; btn.textContent = "Save these results (" + savable.length + ")";
+        }
+      };
+    }
   }
 
   // =====================================================================
