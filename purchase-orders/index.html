@@ -27,16 +27,14 @@ header{background:#1d2733;color:#fff;padding:calc(10px + env(safe-area-inset-top
 .topRow{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .topRow span{font-size:12px;color:#5b6b7c}
 #refreshBtn{font-size:13px;padding:6px 12px;border:1px solid #9aa7b5;background:#fff;color:#1d2733;border-radius:14px}
-.poCard{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:12px 14px;margin-bottom:10px}
-.poCard .subject{font-size:15px;font-weight:700}
 .resendBadge{display:inline-block;font-size:11px;font-weight:700;color:#8a5a00;background:#fff3cd;padding:2px 7px;border-radius:10px;vertical-align:middle}
-.poCard .meta{font-size:12px;color:#5b6b7c;margin-top:3px}
-.poCard .lines{font-size:12px;color:#4a5a6a;margin-top:6px}
-.poCard .attach{font-size:12px;margin-top:6px;color:#5b6b7c}
-.poCard .attach a{color:#1e5a96;text-decoration:none}
-.poCard .snippet{font-size:13px;color:#4a5a6a;margin-top:8px;padding-top:8px;border-top:1px solid #eef2f6;white-space:pre-wrap;max-height:4.5em;overflow:hidden}
-.poCard.open .snippet{max-height:none}
-.poCard .expandBtn{font-size:12px;color:#1e5a96;background:none;border:none;padding:4px 0;margin-top:4px}
+.tableWrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.poTable{width:100%;border-collapse:collapse;font-size:13px;background:#fff;white-space:nowrap}
+.poTable th,.poTable td{padding:7px 10px;border-bottom:1px solid #eef2f6;text-align:left;vertical-align:top}
+.poTable thead th{font-weight:700;color:#5b6b7c;border-bottom:2px solid #dde3ea}
+.poTable td a{color:#1e5a96;text-decoration:none}
+.expandBtn{display:block;font-size:12px;color:#1e5a96;background:none;border:none;padding:4px 0 0;margin:0}
+.snippet{font-size:13px;color:#4a5a6a;white-space:pre-wrap}
 .empty{padding:40px 16px;text-align:center;color:#5b6b7c}
 .scanErrors{background:#fdecea;border:1px solid #e8b4ac;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:13px;color:#8a2e22}
 .scanErrors ul{margin:6px 0 0;padding-left:18px}
@@ -532,25 +530,7 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
       '<button type="button" id="refreshBtn">Scan now</button></div>' +
       '<input type="text" id="searchInput" placeholder="Search PO#, supplier, subject, PO text..." value="' + esc(search) + '">' +
       (pos.length
-        ? (visible.length
-          ? visible.map((p, i) => {
-            const key = p["SourceFileId"] || (p["Timestamp"] + "|" + i);
-            const isOpen = expanded.has(key);
-            const title = p["PO Number"] ? "PO #" + p["PO Number"] : (p["Subject"] || p["Attachment Name"] || "(no PO#)");
-            const resendTag = p["Possible Resend"] === "yes" ? ' <span class="resendBadge">possible resend</span>' : "";
-            return '<div class="poCard' + (isOpen ? " open" : "") + '" data-key="' + esc(key) + '">' +
-              '<div class="subject">' + esc(title) + resendTag + "</div>" +
-              '<div class="meta">' + [p["Supplier"], p["PO Date"], fmtWhen(p._ts)].filter(Boolean).join(" &middot; ") + "</div>" +
-              (p._lineItems.length ? '<div class="lines">' + p._lineItems.length + " line" + (p._lineItems.length === 1 ? "" : "s") + ": " +
-                esc(p._lineItems.map(li => li.code + " x" + li.qty).join(", ")) + "</div>" : "") +
-              (p["Attachment Name"] ? '<div class="attach">' +
-                (p["PDF Link"] ? '<a href="' + esc(p["PDF Link"]) + '" target="_blank" rel="noopener">' + esc(p["Attachment Name"]) + "</a>" : esc(p["Attachment Name"])) +
-                "</div>" : "") +
-              (p["Extracted Text"] ? '<div class="snippet">' + esc(p["Extracted Text"]) + "</div>" +
-                '<button type="button" class="expandBtn" data-key="' + esc(key) + '">' + (isOpen ? "Show less" : "Show raw text") + "</button>" : "") +
-              "</div>";
-          }).join("")
-          : '<div class="empty">No purchase orders match that search.</div>')
+        ? (visible.length ? renderPoTable(visible) : '<div class="empty">No purchase orders match that search.</div>')
         : '<div class="empty">No purchase orders logged yet.</div>');
     $("refreshBtn").onclick = scanAndLogNewPOs;
     $("searchInput").oninput = e => { search = e.target.value; renderList(); };
@@ -559,6 +539,35 @@ table.supTable th,table.supTable td{text-align:left;padding:6px 8px;border-botto
       if (expanded.has(key)) expanded.delete(key); else expanded.add(key);
       renderList();
     });
+  }
+  // One row per line item (same flat shape as the DaVinci PO dump: PO No,
+  // PO Date, Supplier, item code, qty) instead of one blob of raw text per
+  // PO, so it reads as a table you can compare against that dump directly.
+  function renderPoTable(visible) {
+    const rows = [];
+    visible.forEach((p, i) => {
+      const key = p["SourceFileId"] || (p["Timestamp"] + "|" + i);
+      const resendTag = p["Possible Resend"] === "yes" ? ' <span class="resendBadge">resend</span>' : "";
+      const items = p._lineItems.length ? p._lineItems : [{ code: "", qty: "" }];
+      items.forEach((li, j) => {
+        rows.push("<tr>" +
+          (j === 0 ? '<td rowspan="' + items.length + '">' + esc(p["PO Number"] || "-") + resendTag + "</td>" +
+            '<td rowspan="' + items.length + '">' + esc(p["PO Date"] || "") + "</td>" +
+            '<td rowspan="' + items.length + '">' + esc(p["Supplier"] || "") + "</td>" : "") +
+          "<td>" + esc(li.code || "-") + "</td>" +
+          "<td>" + esc(li.qty || "") + "</td>" +
+          (j === 0 ? '<td rowspan="' + items.length + '">' +
+            (p["PDF Link"] ? '<a href="' + esc(p["PDF Link"]) + '" target="_blank" rel="noopener">PDF</a>' : esc(p["Attachment Name"] || "")) +
+            '<button type="button" class="expandBtn" data-key="' + esc(key) + '">' + (expanded.has(key) ? "hide text" : "raw text") + "</button></td>" : "") +
+          "</tr>");
+        if (j === 0 && expanded.has(key)) {
+          rows.push('<tr><td colspan="6"><div class="snippet open">' + esc(p["Extracted Text"]) + "</div></td></tr>");
+        }
+      });
+    });
+    return '<div class="tableWrap"><table class="poTable"><thead><tr>' +
+      "<th>PO No</th><th>PO Date</th><th>Supplier</th><th>Item Code</th><th>Qty</th><th></th>" +
+      "</tr></thead><tbody>" + rows.join("") + "</tbody></table></div>";
   }
 
   // =====================================================================
