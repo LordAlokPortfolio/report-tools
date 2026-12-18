@@ -11,37 +11,37 @@
       "key": "cbsa_customs_notices",
       "url": "https://www.cbsa-asfc.gc.ca/publications/cn-ad/menu-eng.html",
       "lastHash": "e82cb8f5f84fe9ef8fc59f0e58bc5d2c9da8d78f12cefb02ba42cae729d0130c",
-      "lastChecked": "2026-12-17T17:00:53.561Z"
+      "lastChecked": "2026-12-18T16:33:53.111Z"
     },
     {
       "key": "canada_list",
       "url": "https://www.canada.ca/en/department-finance/programs/international-trade-finance-policy/canadas-response-us-tariffs/complete-list-us-products-subject-to-counter-tariffs.html",
-      "lastHash": "3c10d14657e2134400ac500df840434d4c30283968e7d1a291ca3244fe50f3e9",
-      "lastChecked": "2026-12-17T17:00:53.561Z"
+      "lastHash": "ee899d45135399ed50b867c348e9ad516894171601f4aaa72b9731ca5420c8e1",
+      "lastChecked": "2026-12-18T16:33:53.111Z"
     },
     {
       "key": "canada_announcement",
       "url": "https://www.canada.ca/en/department-finance/news/2026/08/canada-announces-targeted-countermeasures-and-substantive-support-for-workers-and-businesses-in-response-to-us-tariffs.html",
-      "lastHash": "b4e768327f04c7766bf7522543206feee364df765b345adcd5e7ab45184f1944",
-      "lastChecked": "2026-12-17T17:00:53.561Z"
+      "lastHash": "4a6bbe258530bb4969f0cb81302a59eb758994194be510fbff07920268288687",
+      "lastChecked": "2026-12-18T16:33:53.111Z"
     },
     {
       "key": "us_motor_vehicles",
       "url": "https://www.whitehouse.gov/presidential-actions/2026/07/imposing-additional-duties-to-offset-canadian-discrimination-against-the-commerce-of-the-united-states-with-respect-to-motor-vehicles/",
-      "lastHash": "3005d38f8b8a544a45cec6007badeb3c04f39d0341c06adc4cf778bfc3ed3d97",
-      "lastChecked": "2026-12-17T17:00:53.561Z"
+      "lastHash": "c83f3ad84ffefaee361b0f775201d762089c6968a77dd50794f68f14d554e39a",
+      "lastChecked": "2026-12-18T16:33:53.111Z"
     },
     {
       "key": "us_alcohol",
       "url": "https://www.whitehouse.gov/presidential-actions/2026/07/imposing-additional-duties-to-offset-canadian-discrimination-against-the-commerce-of-the-united-states-with-respect-to-alcoholic-beverages/",
       "lastHash": "25966e51b9c669bc42a36f517781a8458c9794b05c4d3bf3f5de96693dfb58e0",
-      "lastChecked": "2026-12-17T17:00:53.561Z"
+      "lastChecked": "2026-12-18T16:33:53.111Z"
     },
     {
       "key": "us_dairy",
       "url": "https://www.whitehouse.gov/presidential-actions/2026/07/imposing-additional-duties-to-offset-canadian-discrimination-against-the-commerce-of-the-united-states-with-respect-to-dairy/",
       "lastHash": "f637b28347fd0515f279a2077c55d98c01b5f280beeac02b82cd1650c24fd1c4",
-      "lastChecked": "2026-12-17T17:00:53.561Z"
+      "lastChecked": "2026-12-18T16:33:53.111Z"
     }
   ]
 }
